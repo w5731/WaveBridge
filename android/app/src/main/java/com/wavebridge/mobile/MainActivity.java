@@ -1,5 +1,6 @@
 package com.wavebridge.mobile;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -44,6 +45,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity implements StreamService.StateListener {
     private static final int CAPTURE_REQUEST = 901;
+    private static final int RECORD_AUDIO_REQUEST = 902;
     private static final String PREF_HOST = "host";
     private static final String PREF_RECENTS = "recent_hosts";
     private static final String PREF_AUTO_RECONNECT = "auto_reconnect";
@@ -113,6 +115,8 @@ public class MainActivity extends Activity implements StreamService.StateListene
     // Capture permission is requested at most once per "capture needed" episode.
     private boolean capturePromptShown;
     private boolean pendingStart;
+    private boolean pendingCaptureAfterMicPerm;
+    private String localCaptureHint = "";
 
     private final Runnable uiTicker = new Runnable() {
         @Override
@@ -438,11 +442,45 @@ public class MainActivity extends Activity implements StreamService.StateListene
                 && !StreamService.MODE_PC_TO_PHONE.equals(selectedMode);
     }
 
+    private boolean hasRecordAudioPermission() {
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
     private void requestCapturePermission() {
-        MediaProjectionManager mgr = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
-        if (mgr == null) return;
         capturePromptShown = true;
+        localCaptureHint = "";
+        if (!hasRecordAudioPermission()) {
+            pendingCaptureAfterMicPerm = true;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, RECORD_AUDIO_REQUEST);
+            return;
+        }
+        launchScreenCaptureIntent();
+    }
+
+    private void launchScreenCaptureIntent() {
+        MediaProjectionManager mgr = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+        if (mgr == null) {
+            localCaptureHint = "当前系统不支持媒体音频捕获";
+            refreshCurrentStateUi();
+            return;
+        }
         startActivityForResult(mgr.createScreenCaptureIntent(), CAPTURE_REQUEST);
+    }
+
+    private void openAppPermissionSettings() {
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Exception ignored) {}
+    }
+
+    private void refreshCurrentStateUi() {
+        applyStateUi(
+                StreamService.getCurrentState(),
+                StreamService.getCurrentMode(),
+                StreamService.getCurrentHost(),
+                StreamService.getCurrentMessage());
     }
 
     private void updateDirectionTabsUi() {
@@ -536,9 +574,11 @@ public class MainActivity extends Activity implements StreamService.StateListene
         applyStateUi(state, mode, host, message);
         // The PC (or this phone) switched to a mode that sends phone audio: ask for capture once.
         if (StreamService.isCaptureNeeded() && state == StreamService.State.STREAMING) {
-            if (!capturePromptShown) requestCapturePermission();
+            String err = StreamService.getCaptureError();
+            if (!capturePromptShown && (err == null || err.isEmpty())) requestCapturePermission();
         } else if (!StreamService.isCaptureNeeded()) {
             capturePromptShown = false;
+            localCaptureHint = "";
         }
         if (state == StreamService.State.IDLE || state == StreamService.State.ERROR) {
             startAutoDiscoveryIfAllowed();
@@ -585,6 +625,8 @@ public class MainActivity extends Activity implements StreamService.StateListene
         boolean isPull = StreamService.MODE_PC_TO_PHONE.equals(effMode);
         boolean isDuplex = StreamService.MODE_BIDIRECTIONAL.equals(effMode);
         boolean captureNeeded = streaming && StreamService.isCaptureNeeded();
+        String captureErr = StreamService.getCaptureError();
+        boolean hasCaptureErr = captureNeeded && captureErr != null && !captureErr.isEmpty();
         boolean unisolated = streaming && isDuplex && !captureNeeded && !StreamService.isPcEchoIsolated();
         boolean warningState = captureNeeded || unisolated;
 
@@ -606,9 +648,28 @@ public class MainActivity extends Activity implements StreamService.StateListene
                         : (isPull ? R.string.status_streaming_pull : R.string.status_streaming_push));
                 tvSessionMeta.setTextColor(getColor(R.color.text_secondary));
                 if (captureNeeded) {
-                    tvStatusDetail.setText("点此授权捕获手机媒体声音");
-                    tvStatusDetail.setTextColor(getColor(R.color.status_warn));
-                    statusCard.setOnClickListener(v -> requestCapturePermission());
+                    if (hasCaptureErr) {
+                        dotColor = getColor(R.color.status_danger);
+                        tvStatusDetail.setText(captureErr);
+                        tvStatusDetail.setTextColor(getColor(R.color.status_danger));
+                        if (!hasRecordAudioPermission() && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                            statusCard.setOnClickListener(v -> openAppPermissionSettings());
+                        } else {
+                            statusCard.setOnClickListener(v -> requestCapturePermission());
+                        }
+                    } else if (!localCaptureHint.isEmpty()) {
+                        tvStatusDetail.setText(localCaptureHint);
+                        tvStatusDetail.setTextColor(getColor(R.color.status_warn));
+                        if (!hasRecordAudioPermission() && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                            statusCard.setOnClickListener(v -> openAppPermissionSettings());
+                        } else {
+                            statusCard.setOnClickListener(v -> requestCapturePermission());
+                        }
+                    } else {
+                        tvStatusDetail.setText("点此授权捕获手机媒体声音");
+                        tvStatusDetail.setTextColor(getColor(R.color.status_warn));
+                        statusCard.setOnClickListener(v -> requestCapturePermission());
+                    }
                 } else {
                     updateStreamingTelemetryLine();
                 }
@@ -651,10 +712,21 @@ public class MainActivity extends Activity implements StreamService.StateListene
                 tvStatusTitle.setText(R.string.status_idle);
                 tvSessionMeta.setText("TCP " + StreamService.PORT);
                 tvSessionMeta.setTextColor(getColor(R.color.text_muted));
-                tvStatusDetail.setText(isDuplex
-                        ? "手机与电脑双向实时音频互通 · 支持回声隔离"
-                        : (isPull ? "将电脑声卡声音低延迟发送到手机播放" : "将手机媒体声音低延迟同步到电脑播放"));
-                tvStatusDetail.setTextColor(getColor(R.color.text_muted));
+                tvStatusDetail.setText(!localCaptureHint.isEmpty()
+                        ? localCaptureHint
+                        : (isDuplex
+                                ? "手机与电脑双向实时音频互通 · 支持回声隔离"
+                                : (isPull ? "将电脑声卡声音低延迟发送到手机播放" : "将手机媒体声音低延迟同步到电脑播放")));
+                tvStatusDetail.setTextColor(getColor(!localCaptureHint.isEmpty() ? R.color.status_warn : R.color.text_muted));
+                if (!localCaptureHint.isEmpty() && !hasRecordAudioPermission()) {
+                    statusCard.setOnClickListener(v -> {
+                        if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                            openAppPermissionSettings();
+                        } else {
+                            requestCapturePermission();
+                        }
+                    });
+                }
                 waveVisualizer.updateLevels(false, null);
                 break;
         }
@@ -725,8 +797,13 @@ public class MainActivity extends Activity implements StreamService.StateListene
 
     private void updateStateBadgeUi(boolean streaming, boolean isPull, boolean isDuplex,
                                     boolean captureNeeded, boolean unisolated) {
+        String captureErr = StreamService.getCaptureError();
         if (captureNeeded) {
-            showStateBadge("待授权", R.drawable.bg_pill_warn, R.color.status_warn);
+            if (captureErr != null && !captureErr.isEmpty()) {
+                showStateBadge("捕获失败", R.drawable.bg_pill_danger, R.color.status_danger);
+            } else {
+                showStateBadge("待授权", R.drawable.bg_pill_warn, R.color.status_warn);
+            }
         } else if (streaming && !isPull && StreamService.isPcMuted()) {
             showStateBadge("电脑已静音", R.drawable.bg_pill_warn, R.color.status_warn);
         } else if (unisolated) {
@@ -878,6 +955,29 @@ public class MainActivity extends Activity implements StreamService.StateListene
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != RECORD_AUDIO_REQUEST) return;
+
+        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (granted) {
+            localCaptureHint = "";
+            if (pendingCaptureAfterMicPerm) {
+                pendingCaptureAfterMicPerm = false;
+                launchScreenCaptureIntent();
+            }
+        } else {
+            pendingCaptureAfterMicPerm = false;
+            pendingStart = false;
+            boolean permanentlyDenied = !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO);
+            localCaptureHint = permanentlyDenied
+                    ? "点此去系统设置开启「录音权限」（仅用于内录，不会开启麦克风）"
+                    : "需要录音权限才能捕获手机媒体声音（不会开启麦克风）";
+            refreshCurrentStateUi();
+        }
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != CAPTURE_REQUEST) return;
@@ -885,10 +985,17 @@ public class MainActivity extends Activity implements StreamService.StateListene
 
         if (pendingStart) {
             pendingStart = false;
-            if (granted) launchService(etHost.getText().toString().trim(), resultCode, data);
+            if (granted) {
+                localCaptureHint = "";
+                launchService(etHost.getText().toString().trim(), resultCode, data);
+            } else {
+                localCaptureHint = "已取消媒体捕获授权，请重试";
+                refreshCurrentStateUi();
+            }
             return;
         }
         if (granted && StreamService.isServiceActive()) {
+            localCaptureHint = "";
             Intent svc = new Intent(this, StreamService.class);
             svc.setAction(StreamService.ACTION_PROJECTION);
             svc.putExtra("resultCode", resultCode);

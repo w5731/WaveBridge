@@ -1,11 +1,13 @@
 package com.wavebridge.mobile;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -23,6 +25,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.KeyEvent;
 
 import java.io.EOFException;
@@ -100,6 +103,7 @@ public class StreamService extends Service {
     private static volatile String pcAppVersion = "";
     private static volatile boolean pcEchoIsolated;
     private static volatile boolean captureReady;
+    private static volatile String captureError = "";
     private static volatile int latencyPreset = LATENCY_BALANCED;
     private static volatile int pcVolumePct = 100;
     private static volatile boolean pcMuted = false;
@@ -150,6 +154,7 @@ public class StreamService extends Service {
     public static String getPcAppVersion() { return pcAppVersion; }
     public static boolean isPcEchoIsolated() { return pcEchoIsolated; }
     public static boolean isCaptureReady() { return captureReady; }
+    public static String getCaptureError() { return captureError; }
     public static int getLatencyPreset() { return latencyPreset; }
     public static int getPcVolumePct() { return pcVolumePct; }
     public static boolean isPcMuted() { return pcMuted; }
@@ -245,6 +250,7 @@ public class StreamService extends Service {
         pcAppVersion = "";
         configSynced = false;
         captureReady = false;
+        captureError = "";
         activeSampleRate = SAMPLE_RATE;
         activeChannels = CHANNELS;
         rxBufferMs = 0;
@@ -394,13 +400,18 @@ public class StreamService extends Service {
         synchronized (captureLock) {
             if (recorder != null) return;
             try {
+                // AudioPlaybackCapture is routed through AudioRecord, which strictly requires RECORD_AUDIO on Android 10+.
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    throw new SecurityException("缺少录音权限（仅用于内录，不会开启麦克风）");
+                }
+
                 // Android 14+: the mediaProjection FGS type must be active before getMediaProjection().
                 startForegroundCompat(true, currentMessage.isEmpty() ? "WaveBridge" : currentMessage);
 
                 MediaProjectionManager mm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
                 if (mm == null) throw new IllegalStateException("系统不支持媒体投影");
                 MediaProjection mp = mm.getMediaProjection(resultCode, token);
-                if (mp == null) throw new IllegalStateException("未获取音频捕获授权");
+                if (mp == null) throw new IllegalStateException("未获取媒体音频捕获授权");
 
                 MediaProjection.Callback cb = new MediaProjection.Callback() {
                     @Override
@@ -412,8 +423,6 @@ public class StreamService extends Service {
                 };
                 mp.registerCallback(cb, mainHandler);
 
-                int minBuf = AudioRecord.getMinBufferSize(
-                        SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT);
                 // Our own UID is always excluded so PC audio we play is never captured and echoed back.
                 AudioPlaybackCaptureConfiguration cfg = new AudioPlaybackCaptureConfiguration.Builder(mp)
                         .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
@@ -421,54 +430,99 @@ public class StreamService extends Service {
                         .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
                         .excludeUid(Process.myUid())
                         .build();
-                AudioRecord rec = new AudioRecord.Builder()
-                        .setAudioFormat(new AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(SAMPLE_RATE)
-                                .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
-                                .build())
-                        .setBufferSizeInBytes(Math.max(minBuf * 2, CAPTURE_BYTES * 4))
-                        .setAudioPlaybackCaptureConfig(cfg)
-                        .build();
-                if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
-                    rec.release();
+
+                int chosenRate = SAMPLE_RATE;
+                AudioRecord rec = createCaptureRecord(cfg, SAMPLE_RATE);
+                if (rec == null) {
+                    chosenRate = 44100;
+                    rec = createCaptureRecord(cfg, chosenRate);
+                }
+                if (rec == null) {
                     mp.unregisterCallback(cb);
                     mp.stop();
-                    throw new IllegalStateException("音频捕获初始化失败");
+                    throw new IllegalStateException("音频捕获初始化失败，请确认设备支持内录");
                 }
 
+                final int captureRate = chosenRate;
+                final AudioRecord activeRec = rec;
                 projection = mp;
                 projectionCallback = cb;
-                recorder = rec;
-                rec.startRecording();
+                recorder = activeRec;
+                activeRec.startRecording();
                 captureReady = true;
-                captureThread = new Thread(() -> captureLoop(rec), "WaveBridge-capture");
+                captureError = "";
+                activeSampleRate = captureRate;
+                captureThread = new Thread(() -> captureLoop(activeRec, captureRate), "WaveBridge-capture");
                 captureThread.start();
             } catch (Exception e) {
+                Log.e("WaveBridge", "attachProjection failed", e);
                 captureReady = false;
-                currentMessage = "音频捕获启动失败：" + friendlyError(e);
+                captureError = friendlyCaptureError(e);
+                currentMessage = captureError;
             }
         }
         sendCaptureFlag();
         publishState(currentState, currentMessage);
     }
 
-    private void captureLoop(AudioRecord rec) {
+    private AudioRecord createCaptureRecord(AudioPlaybackCaptureConfiguration cfg, int sampleRate) {
+        AudioRecord rec = null;
+        try {
+            int minBuf = AudioRecord.getMinBufferSize(
+                    sampleRate, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+            if (minBuf <= 0) minBuf = CAPTURE_BYTES;
+            int chunkBytes = (sampleRate / 50) * CHANNELS * 2;
+            rec = new AudioRecord.Builder()
+                    .setAudioFormat(new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+                            .build())
+                    .setBufferSizeInBytes(Math.max(minBuf * 2, chunkBytes * 4))
+                    .setAudioPlaybackCaptureConfig(cfg)
+                    .build();
+            if (rec.getState() == AudioRecord.STATE_INITIALIZED) {
+                return rec;
+            }
+            rec.release();
+            return null;
+        } catch (Exception e) {
+            Log.w("WaveBridge", "createCaptureRecord failed at " + sampleRate + " Hz", e);
+            if (rec != null) {
+                try { rec.release(); } catch (Exception ignored) {}
+            }
+            return null;
+        }
+    }
+
+    private static String friendlyCaptureError(Exception e) {
+        String msg = e.getMessage();
+        if (msg != null && !msg.isEmpty()) {
+            if (msg.contains("缺少录音权限") || msg.contains("RECORD_AUDIO")) {
+                return "需要录音权限（仅用于内录，不会开启麦克风）";
+            }
+            return "捕获启动失败：" + msg;
+        }
+        return "捕获启动失败：" + e.getClass().getSimpleName();
+    }
+
+    private void captureLoop(AudioRecord rec, int sampleRate) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
-        byte[] packet = new byte[10 + CAPTURE_BYTES];
+        int chunkBytes = (sampleRate / 50) * CHANNELS * 2;
+        byte[] packet = new byte[10 + chunkBytes];
         packet[0] = FRAME_AUDIO;
-        writeInt32BE(packet, 5, SAMPLE_RATE);
+        writeInt32BE(packet, 5, sampleRate);
         packet[9] = CHANNELS;
 
         while (running && recorder == rec) {
-            int n = rec.read(packet, 10, CAPTURE_BYTES, AudioRecord.READ_BLOCKING);
+            int n = rec.read(packet, 10, chunkBytes, AudioRecord.READ_BLOCKING);
             if (n < 0) break;
             if (n == 0 || !modeNeedsCapture(currentMode) || activeOut == null) continue;
-            txAnalyzer.push(packet, 10, n, CHANNELS, SAMPLE_RATE);
+            txAnalyzer.push(packet, 10, n, CHANNELS, sampleRate);
             writeInt32BE(packet, 1, 5 + n);
             writeRaw(packet, 10 + n);
             updateBitrate(10 + n);
-            activeSampleRate = SAMPLE_RATE;
+            activeSampleRate = sampleRate;
             activeChannels = CHANNELS;
         }
     }
@@ -975,6 +1029,7 @@ public class StreamService extends Service {
         releaseCapture();
         releaseLocks();
         streamStartElapsedMs = 0L;
+        captureError = "";
         if (currentState != State.ERROR) currentState = State.IDLE;
         StateListener listener = uiListener;
         if (listener != null) {

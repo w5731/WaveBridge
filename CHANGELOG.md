@@ -2,6 +2,16 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本号规范。
 
+## [1.0.1] - 2026-12-26
+
+### 修复
+- **修复 Android 端允许录屏弹窗后仍卡在“待授权”且无法捕获声音的致命 Bug**：
+  - 补全 `android.permission.RECORD_AUDIO` 权限声明与运行时申请（Android 官方 `AudioPlaybackCaptureConfiguration` 强制要求此权限才能创建 `AudioRecord`，仅用于内部媒体播放捕获，绝不开启麦克风或采集环境音）。
+  - 在 `StreamService` 中新增独立的 `captureError` 状态，避免捕获失败原因被连接状态文本覆盖。
+  - 在 `MainActivity` 中若捕获失败，直接显示 `捕获失败` 红色徽章与具体原因，不再静默循环卡在 `待授权`。
+  - 增加 `48 kHz → 44.1 kHz` 采样率初始化回退以兼容更多厂商机型。
+  - 拒绝录音权限后支持点击卡片一键跳转系统应用权限设置。
+
 ## [1.0.0] - 2026-12-26
 
 ### 首个正式版本发布

@@ -18,19 +18,19 @@
 - **局域网自动发现**：基于 UDP `38652` 主动探测与广播，同一 Wi‑Fi 下手机端自动发现并填入电脑地址，无需手敲 IP。
 - **双向回声隔离**：Windows 10 (20348+) / Windows 11 双向模式优先启用进程级音频回环，自动排除 WaveBridge 自身播放，防止回声啸叫。
 - **远程媒体控制**：在电脑端可通过界面按钮、空格键、蓝牙耳机按键、键盘媒体键、Windows SMTC 浮层或系统托盘控制手机的播放/暂停、上一集、下一集。
-- **隐私优先 & 零依赖**：音频仅通过局域网 TCP `38651` 以 PCM16 直传，手机端免 Root、不申请麦克风权限。
+- **隐私优先 & 零依赖**：音频仅通过局域网 TCP `38651` 以 PCM16 直传，手机端免 Root（Android 底层 `AudioPlaybackCapture` 要求声明录音权限，仅用于内录媒体播放，绝不开启麦克风采集环境音）。
 
 ---
 
 ## 下载安装
 
-前往 [GitHub Releases](https://github.com/w5731/WaveBridge/releases) 下载最新正式版本（当前 `v1.0.0`）：
+前往 [GitHub Releases](https://github.com/w5731/WaveBridge/releases) 下载最新正式版本（当前 `v1.0.1`）：
 
 | 平台 | 推荐产物 | 说明 |
 | --- | --- | --- |
-| Windows 10/11 (x64) | `WaveBridge-v1.0.0-win-x64.exe` | 独立单文件，无需预装 .NET 运行时，双击即用 |
-| Windows 10/11 (轻量版) | `WaveBridge-v1.0.0-win-x64-portable.zip` | 需已安装 .NET 8 Desktop Runtime |
-| Android 10+ (API 29+) | `WaveBridge-v1.0.0-android.apk` | 原生安装即可 |
+| Windows 10/11 (x64) | `WaveBridge-v1.0.1-win-x64.exe` | 独立单文件，无需预装 .NET 运行时，双击即用 |
+| Windows 10/11 (轻量版) | `WaveBridge-v1.0.1-win-x64-portable.zip` | 需已安装 .NET 8 Desktop Runtime |
+| Android 10+ (API 29+) | `WaveBridge-v1.0.1-android.apk` | 原生安装即可 |
 
 ---
 
