@@ -15,9 +15,11 @@ public sealed class MainForm : Form
     private readonly ToolTip _toolTip;
 
     private readonly StatusBadge _badgeVersion;
+    private readonly ModernButton _btnSettings;
     private readonly ModernButton _btnMinimize;
     private readonly ModernButton _btnClose;
     private readonly SegmentedSwitch _segMode;
+    private SettingsForm? _settingsForm;
 
     private readonly ModernCardPanel _heroCard;
     private readonly Label _lblStatus;
@@ -62,6 +64,7 @@ public sealed class MainForm : Form
     private string? _lastStatusText;
 
     public event Action? EndpointsUpdated;
+    public event Action? SettingsChanged;
 
     public string CurrentDisplayIp => _selectedEndpoint?.IpAddress ?? "未检测到局域网";
     public string? CurrentAdvertisedIp => _selectedEndpoint?.IpAddress;
@@ -88,6 +91,7 @@ public sealed class MainForm : Form
         MaximizeBox = false;
         MinimizeBox = true;
         ShowInTaskbar = true;
+        TopMost = _settings.AlwaysOnTop;
 
         _toolTip = new ToolTip
         {
@@ -124,6 +128,16 @@ public sealed class MainForm : Form
         };
         _badgeVersion.MouseDown += OnHeaderMouseDown;
 
+        _btnSettings = new ModernButton
+        {
+            Tone = ButtonTone.Ghost,
+            Glyph = GlyphKind.Settings,
+            CornerRadius = S(6),
+            Bounds = new Rectangle(S(318), S(10), S(30), S(26))
+        };
+        _btnSettings.Click += (_, _) => OpenSettings();
+        _toolTip.SetToolTip(_btnSettings, "偏好设置 (开机自启动 / 托盘 / 快捷方式)");
+
         _btnMinimize = new ModernButton
         {
             Tone = ButtonTone.Ghost,
@@ -150,7 +164,7 @@ public sealed class MainForm : Form
             _badgeVersion.Location = new Point(S(52) + titleSize.Width + S(8), S(15));
         }
 
-        Controls.AddRange([_badgeVersion, _btnMinimize, _btnClose]);
+        Controls.AddRange([_badgeVersion, _btnSettings, _btnMinimize, _btnClose]);
 
         // ============================================================
         // Top 3-Way Synchronized Transfer Mode Switch
@@ -374,7 +388,7 @@ public sealed class MainForm : Form
 
         var lblNetTip = new Label
         {
-            Text = "同一 Wi‑Fi 下手机端自动发现本机 · UDP 38652 / TCP 38651",
+            Text = "局域网自动发现本机（支持跨网段）· UDP 38652 / TCP 38651",
             Font = Theme.FontUi(7.9f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
             BackColor = Theme.BgCard,
@@ -512,6 +526,7 @@ public sealed class MainForm : Form
             _settings.MinimizeToTrayOnClose = !_settings.MinimizeToTrayOnClose;
             _settings.Save();
             UpdateTrayToggleVisual();
+            SettingsChanged?.Invoke();
         };
 
         Controls.Add(_lblFooterInfo);
@@ -520,8 +535,74 @@ public sealed class MainForm : Form
         _engine.StateChanged += OnEngineStateChanged;
         _engine.DevicesChanged += OnEngineDevicesChanged;
 
+        RestoreSavedWindowLocation();
         RefreshNetworkEndpoints(preserveSelection: true);
         SyncStateFromEngine();
+    }
+
+    public void OpenSettings()
+    {
+        if (_settingsForm != null && !_settingsForm.IsDisposed)
+        {
+            _settingsForm.SyncFromSystemAndSettings();
+            _settingsForm.Activate();
+            _settingsForm.BringToFront();
+            return;
+        }
+
+        _settingsForm = new SettingsForm(_settings, () =>
+        {
+            ApplySettingsFromExternal();
+            SettingsChanged?.Invoke();
+        });
+        _settingsForm.FormClosed += (_, _) => _settingsForm = null;
+
+        if (Visible && WindowState != FormWindowState.Minimized)
+        {
+            _settingsForm.StartPosition = FormStartPosition.CenterParent;
+            _settingsForm.Show(this);
+        }
+        else
+        {
+            _settingsForm.StartPosition = FormStartPosition.CenterScreen;
+            _settingsForm.Show();
+            _settingsForm.Activate();
+        }
+    }
+
+    public void ApplySettingsFromExternal()
+    {
+        TopMost = _settings.AlwaysOnTop;
+        UpdateTrayToggleVisual();
+        if (_settingsForm != null && !_settingsForm.IsDisposed)
+        {
+            _settingsForm.TopMost = _settings.AlwaysOnTop;
+            _settingsForm.SyncFromSystemAndSettings();
+        }
+    }
+
+    private void RestoreSavedWindowLocation()
+    {
+        if (!_settings.WindowX.HasValue || !_settings.WindowY.HasValue) return;
+        var candidate = new Rectangle(_settings.WindowX.Value, _settings.WindowY.Value, Width, Height);
+        bool visibleOnAnyScreen = Screen.AllScreens.Any(s =>
+        {
+            var area = Rectangle.Intersect(s.WorkingArea, candidate);
+            return area.Width >= 120 && area.Height >= 80;
+        });
+        if (visibleOnAnyScreen)
+        {
+            StartPosition = FormStartPosition.Manual;
+            Location = candidate.Location;
+        }
+    }
+
+    private void SaveWindowLocation()
+    {
+        if (WindowState != FormWindowState.Normal) return;
+        _settings.WindowX = Location.X;
+        _settings.WindowY = Location.Y;
+        _settings.Save();
     }
 
     public void ForceClose()
@@ -601,9 +682,15 @@ public sealed class MainForm : Form
     {
         if (!_forceExit && _settings.MinimizeToTrayOnClose && e.CloseReason == CloseReason.UserClosing)
         {
+            SaveWindowLocation();
             e.Cancel = true;
             HideToTray();
             return;
+        }
+        SaveWindowLocation();
+        if (_settingsForm != null && !_settingsForm.IsDisposed)
+        {
+            _settingsForm.Close();
         }
         _uiTimer.Stop();
         _copyResetTimer.Stop();
@@ -987,10 +1074,11 @@ public sealed class MainForm : Form
         var menu = CreateDarkMenu();
         foreach (var ep in _endpoints)
         {
-            var item = new ToolStripMenuItem($"{ep.KindLabel} · {ep.AdapterName}  ({ep.IpAddress})")
-            {
-                Checked = _selectedEndpoint != null && ep.IpAddress == _selectedEndpoint.IpAddress && ep.AdapterName == _selectedEndpoint.AdapterName
-            };
+            var item = DarkContextMenuStrip.CreateItem(
+                $"{ep.KindLabel} · {ep.AdapterName}",
+                rightHint: ep.IpAddress,
+                minWidth: 268);
+            item.Checked = _selectedEndpoint != null && ep.IpAddress == _selectedEndpoint.IpAddress && ep.AdapterName == _selectedEndpoint.AdapterName;
             var captured = ep;
             item.Click += (_, _) =>
             {
@@ -1014,10 +1102,8 @@ public sealed class MainForm : Form
         var menu = CreateDarkMenu();
         foreach (var dev in devices)
         {
-            var item = new ToolStripMenuItem(dev.Name)
-            {
-                Checked = dev.Id == _engine.DeviceId
-            };
+            var item = DarkContextMenuStrip.CreateItem(dev.Name, minWidth: 296);
+            item.Checked = dev.Id == _engine.DeviceId;
             var captured = dev;
             item.Click += (_, _) =>
             {
@@ -1121,12 +1207,5 @@ public sealed class MainForm : Form
         _toolTip.SetToolTip(_btnClose, _settings.MinimizeToTrayOnClose ? "隐藏到系统托盘" : "退出 WaveBridge");
     }
 
-    private static ContextMenuStrip CreateDarkMenu() => new()
-    {
-        Renderer = new DarkToolStripRenderer(),
-        BackColor = Theme.BgCard,
-        ForeColor = Theme.TextPrimary,
-        Font = Theme.FontUi(9f, FontStyle.Regular),
-        ShowImageMargin = true
-    };
+    private static DarkContextMenuStrip CreateDarkMenu() => new();
 }

@@ -55,6 +55,28 @@ jobs:
           -p:Version=${{ steps.ver.outputs.version }}
           -o desktop/publish/ci-portable
 
+      - name: Validate Windows Installer script (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = @(
+            (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if ($iscc) {
+            New-Item -ItemType Directory -Force -Path desktop/publish/ci-installer | Out-Null
+            $absPub = (Resolve-Path "desktop/publish/ci-portable").Path
+            $absOut = (Resolve-Path "desktop/publish/ci-installer").Path
+            & $iscc `
+              "/DMyAppVersion=${{ steps.ver.outputs.version }}" `
+              "/DPublishDir=$absPub" `
+              "/DOutputDir=$absOut" `
+              "installer\WaveBridge.iss"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            Write-Host "ISCC.exe not available on runner, skipping installer check."
+          }
+
       - name: Upload Desktop CI artifact
         uses: actions/upload-artifact@v4
         with:

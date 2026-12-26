@@ -27,8 +27,17 @@ public enum GlyphKind
     Minimize,
     Close,
     ChevronDown,
+    ChevronRight,
     Phone,
-    Laptop
+    Laptop,
+    Settings,
+    Power,
+    Window,
+    Swap,
+    Bolt,
+    Folder,
+    Rocket,
+    ExternalLink
 }
 
 public enum BadgeTone
@@ -600,6 +609,15 @@ public sealed class ModernButton : Control
                 ]);
                 break;
             }
+            case GlyphKind.ChevronRight:
+            {
+                g.DrawLines(pen, [
+                    new PointF(r.X + w * 0.36f, r.Y + h * 0.22f),
+                    new PointF(r.X + w * 0.66f, cy),
+                    new PointF(r.X + w * 0.36f, r.Y + h * 0.78f)
+                ]);
+                break;
+            }
             case GlyphKind.Phone:
             {
                 Theme.DrawRoundedRect(g, pen, new RectangleF(r.X + w * 0.24f, r.Y + h * 0.08f, w * 0.52f, h * 0.84f), Math.Max(1.6f, w * 0.12f));
@@ -610,6 +628,115 @@ public sealed class ModernButton : Control
             {
                 Theme.DrawRoundedRect(g, pen, new RectangleF(r.X + w * 0.14f, r.Y + h * 0.16f, w * 0.72f, h * 0.52f), Math.Max(1.4f, w * 0.09f));
                 g.DrawLine(pen, r.X + w * 0.06f, r.Y + h * 0.82f, r.X + w * 0.94f, r.Y + h * 0.82f);
+                break;
+            }
+            case GlyphKind.Settings:
+            {
+                float outerR = w * 0.34f;
+                float innerR = w * 0.14f;
+                g.DrawEllipse(pen, cx - innerR, cy - innerR, innerR * 2f, innerR * 2f);
+                g.DrawEllipse(pen, cx - outerR, cy - outerR, outerR * 2f, outerR * 2f);
+                for (int k = 0; k < 6; k++)
+                {
+                    float ang = k * MathF.PI / 3f;
+                    float cos = MathF.Cos(ang);
+                    float sin = MathF.Sin(ang);
+                    g.DrawLine(pen,
+                        cx + cos * (outerR - 0.3f),
+                        cy + sin * (outerR - 0.3f),
+                        cx + cos * (w * 0.46f),
+                        cy + sin * (h * 0.46f));
+                }
+                break;
+            }
+            case GlyphKind.Power:
+            {
+                var arc = new RectangleF(r.X + w * 0.16f, r.Y + h * 0.20f, w * 0.68f, h * 0.68f);
+                g.DrawArc(pen, arc, -55f, 290f);
+                g.DrawLine(pen, cx, r.Y + h * 0.10f, cx, cy + h * 0.02f);
+                break;
+            }
+            case GlyphKind.Window:
+            {
+                Theme.DrawRoundedRect(g, pen, new RectangleF(r.X + w * 0.12f, r.Y + h * 0.16f, w * 0.76f, h * 0.68f), Math.Max(1.8f, w * 0.12f));
+                g.DrawLine(pen, r.X + w * 0.14f, r.Y + h * 0.38f, r.X + w * 0.86f, r.Y + h * 0.38f);
+                break;
+            }
+            case GlyphKind.Swap:
+            {
+                // Top arrow right ->
+                float y1 = r.Y + h * 0.34f;
+                g.DrawLine(pen, r.X + w * 0.16f, y1, r.X + w * 0.84f, y1);
+                g.DrawLines(pen, [
+                    new PointF(r.X + w * 0.66f, y1 - h * 0.16f),
+                    new PointF(r.X + w * 0.84f, y1),
+                    new PointF(r.X + w * 0.66f, y1 + h * 0.16f)
+                ]);
+                // Bottom arrow left <-
+                float y2 = r.Y + h * 0.68f;
+                g.DrawLine(pen, r.X + w * 0.84f, y2, r.X + w * 0.16f, y2);
+                g.DrawLines(pen, [
+                    new PointF(r.X + w * 0.34f, y2 - h * 0.16f),
+                    new PointF(r.X + w * 0.16f, y2),
+                    new PointF(r.X + w * 0.34f, y2 + h * 0.16f)
+                ]);
+                break;
+            }
+            case GlyphKind.Bolt:
+            {
+                PointF[] bolt =
+                [
+                    new(r.X + w * 0.56f, r.Y + h * 0.10f),
+                    new(r.X + w * 0.22f, r.Y + h * 0.54f),
+                    new(r.X + w * 0.50f, r.Y + h * 0.54f),
+                    new(r.X + w * 0.42f, r.Y + h * 0.90f),
+                    new(r.X + w * 0.78f, r.Y + h * 0.44f),
+                    new(r.X + w * 0.50f, r.Y + h * 0.44f)
+                ];
+                g.FillPolygon(brush, bolt);
+                break;
+            }
+            case GlyphKind.Folder:
+            {
+                PointF[] folder =
+                [
+                    new(r.X + w * 0.12f, r.Y + h * 0.24f),
+                    new(r.X + w * 0.42f, r.Y + h * 0.24f),
+                    new(r.X + w * 0.52f, r.Y + h * 0.34f),
+                    new(r.X + w * 0.88f, r.Y + h * 0.34f),
+                    new(r.X + w * 0.88f, r.Y + h * 0.80f),
+                    new(r.X + w * 0.12f, r.Y + h * 0.80f)
+                ];
+                g.DrawPolygon(pen, folder);
+                break;
+            }
+            case GlyphKind.Rocket:
+            {
+                // Upward launch arrow inside subtle base arc
+                g.DrawLine(pen, cx, r.Y + h * 0.74f, cx, r.Y + h * 0.18f);
+                g.DrawLines(pen, [
+                    new PointF(r.X + w * 0.28f, r.Y + h * 0.40f),
+                    new PointF(cx, r.Y + h * 0.16f),
+                    new PointF(r.X + w * 0.72f, r.Y + h * 0.40f)
+                ]);
+                g.DrawLine(pen, r.X + w * 0.22f, r.Y + h * 0.86f, r.X + w * 0.78f, r.Y + h * 0.86f);
+                break;
+            }
+            case GlyphKind.ExternalLink:
+            {
+                g.DrawLines(pen, [
+                    new PointF(r.X + w * 0.56f, r.Y + h * 0.16f),
+                    new PointF(r.X + w * 0.84f, r.Y + h * 0.16f),
+                    new PointF(r.X + w * 0.84f, r.Y + h * 0.44f)
+                ]);
+                g.DrawLine(pen, r.X + w * 0.44f, r.Y + h * 0.56f, r.X + w * 0.84f, r.Y + h * 0.16f);
+                g.DrawLines(pen, [
+                    new PointF(r.X + w * 0.46f, r.Y + h * 0.24f),
+                    new PointF(r.X + w * 0.18f, r.Y + h * 0.24f),
+                    new PointF(r.X + w * 0.18f, r.Y + h * 0.82f),
+                    new PointF(r.X + w * 0.76f, r.Y + h * 0.82f),
+                    new PointF(r.X + w * 0.76f, r.Y + h * 0.54f)
+                ]);
                 break;
             }
         }
@@ -1041,9 +1168,254 @@ public sealed class ModernDropdownButton : Control
     }
 }
 
+public sealed class ModernToggleSwitch : Control
+{
+    private bool _checked;
+    private bool _hovered;
+
+    public event EventHandler? CheckedChanged;
+
+    public bool Checked
+    {
+        get => _checked;
+        set
+        {
+            if (_checked == value) return;
+            _checked = value;
+            Invalidate();
+            CheckedChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void SetCheckedSilently(bool value)
+    {
+        if (_checked == value) return;
+        _checked = value;
+        Invalidate();
+    }
+
+    public ModernToggleSwitch()
+    {
+        SetStyle(
+            ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer |
+            ControlStyles.UserPaint |
+            ControlStyles.ResizeRedraw,
+            true);
+        Cursor = Cursors.Hand;
+        BackColor = Theme.BgCard;
+        TabStop = true;
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { _hovered = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { _hovered = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnEnabledChanged(EventArgs e) { Cursor = Enabled ? Cursors.Hand : Cursors.Default; Invalidate(); base.OnEnabledChanged(e); }
+
+    protected override void OnClick(EventArgs e)
+    {
+        if (Enabled) Checked = !Checked;
+        base.OnClick(e);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (Enabled && e.KeyCode is Keys.Enter or Keys.Space)
+        {
+            Checked = !Checked;
+            e.Handled = true;
+        }
+        base.OnKeyDown(e);
+    }
+
+    private Color ResolveSurfaceBackColor() =>
+        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCard);
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(ResolveSurfaceBackColor());
+
+        float dpi = DeviceDpi / 96f;
+        float trackH = Math.Min(Height - 2f, 20f * dpi);
+        float trackW = Math.Min(Width - 2f, 36f * dpi);
+        float tx = (Width - trackW) / 2f;
+        float ty = (Height - trackH) / 2f;
+        var trackRect = new RectangleF(tx, ty, trackW, trackH);
+
+        Color trackFill = !Enabled
+            ? Color.FromArgb(22, 22, 26)
+            : _checked
+                ? (_hovered ? Theme.AccentPrimaryHover : Theme.AccentPrimary)
+                : (_hovered ? Theme.BgControlHover : Theme.BgControl);
+
+        Color trackBorder = !Enabled
+            ? Theme.DividerLine
+            : _checked
+                ? Theme.AccentPrimary
+                : (_hovered ? Theme.BorderStrong : Theme.BorderSubtle);
+
+        using (var tb = new SolidBrush(trackFill))
+            Theme.FillRoundedRect(g, tb, trackRect, trackH / 2f);
+        using (var tp = new Pen(trackBorder, 1f))
+            Theme.DrawRoundedRect(g, tp, trackRect, trackH / 2f);
+
+        float pad = 3f * dpi;
+        float knobD = trackH - pad * 2f;
+        float knobX = _checked ? (tx + trackW - pad - knobD) : (tx + pad);
+        float knobY = ty + pad;
+
+        Color knobColor = !Enabled
+            ? Theme.TextMuted
+            : _checked
+                ? Theme.TextOnPrimary
+                : Theme.TextSecondary;
+
+        using var kb = new SolidBrush(knobColor);
+        g.FillEllipse(kb, knobX, knobY, knobD, knobD);
+    }
+}
+
+public sealed record MenuItemMeta(
+    GlyphKind Glyph = GlyphKind.None,
+    bool IsDanger = false,
+    bool IsHeader = false,
+    string? Subtitle = null,
+    string? RightHint = null,
+    Color? StatusDotColor = null,
+    string? VersionPill = null);
+
+/// <summary>
+/// Studio-grade dark context menu with Windows 11 DWM rounded corners, crisp vector icons,
+/// status header rendering, and generous High-DPI item spacing.
+/// </summary>
+public sealed class DarkContextMenuStrip : ContextMenuStrip
+{
+    private static float GetDpiScale()
+    {
+        try
+        {
+            using var g = Graphics.FromHwnd(IntPtr.Zero);
+            return Math.Max(1f, g.DpiX / 96f);
+        }
+        catch
+        {
+            return 1f;
+        }
+    }
+
+    private static int ScalePx(int px, float dpi) => (int)Math.Round(px * dpi);
+
+    public DarkContextMenuStrip()
+    {
+        float dpi = GetDpiScale();
+        Renderer = new DarkToolStripRenderer();
+        BackColor = Theme.BgCard;
+        ForeColor = Theme.TextPrimary;
+        Font = Theme.FontUi(9.0f, FontStyle.Regular);
+        ShowImageMargin = false;
+        ShowCheckMargin = false;
+        DropShadowEnabled = true;
+        Padding = new Padding(ScalePx(4, dpi), ScalePx(5, dpi), ScalePx(4, dpi), ScalePx(5, dpi));
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Theme.ApplyModernMenuChrome(Handle);
+    }
+
+    protected override void OnOpening(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnOpening(e);
+        if (IsHandleCreated) Theme.ApplyModernMenuChrome(Handle);
+        ApplyChromeToSubmenus(Items);
+    }
+
+    private static void ApplyChromeToSubmenus(ToolStripItemCollection items)
+    {
+        float dpi = GetDpiScale();
+        foreach (ToolStripItem item in items)
+        {
+            if (item is ToolStripMenuItem mi && mi.HasDropDownItems && mi.DropDown is ToolStripDropDownMenu sub)
+            {
+                sub.ShowImageMargin = false;
+                sub.ShowCheckMargin = false;
+                sub.BackColor = Theme.BgCard;
+                sub.ForeColor = Theme.TextPrimary;
+                sub.Font = Theme.FontUi(9.0f, FontStyle.Regular);
+                sub.Padding = new Padding(ScalePx(4, dpi), ScalePx(5, dpi), ScalePx(4, dpi), ScalePx(5, dpi));
+                sub.Opening -= OnSubMenuOpening;
+                sub.Opening += OnSubMenuOpening;
+                ApplyChromeToSubmenus(mi.DropDownItems);
+            }
+        }
+    }
+
+    private static void OnSubMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (sender is ToolStripDropDownMenu sub && sub.IsHandleCreated)
+        {
+            Theme.ApplyModernMenuChrome(sub.Handle);
+        }
+    }
+
+    public static ToolStripMenuItem CreateItem(
+        string text,
+        GlyphKind glyph = GlyphKind.None,
+        EventHandler? onClick = null,
+        bool isDanger = false,
+        string? rightHint = null,
+        int minWidth = 236)
+    {
+        float dpi = GetDpiScale();
+        var item = new ToolStripMenuItem(text, null, onClick)
+        {
+            AutoSize = false,
+            Size = new Size(ScalePx(minWidth, dpi), ScalePx(32, dpi)),
+            Tag = new MenuItemMeta(Glyph: glyph, IsDanger: isDanger, RightHint: rightHint)
+        };
+        return item;
+    }
+
+    public static ToolStripMenuItem CreateHeaderItem(
+        string title,
+        string subtitle,
+        Color dotColor,
+        string? versionPill = null,
+        int minWidth = 248)
+    {
+        float dpi = GetDpiScale();
+        return new ToolStripMenuItem(title)
+        {
+            Enabled = false,
+            AutoSize = false,
+            Size = new Size(ScalePx(minWidth, dpi), ScalePx(52, dpi)),
+            Tag = new MenuItemMeta(
+                IsHeader: true,
+                Subtitle: subtitle,
+                StatusDotColor: dotColor,
+                VersionPill: versionPill)
+        };
+    }
+
+    public static ToolStripSeparator CreateSeparator()
+    {
+        float dpi = GetDpiScale();
+        return new ToolStripSeparator
+        {
+            AutoSize = false,
+            Height = ScalePx(9, dpi)
+        };
+    }
+}
+
 public sealed class DarkToolStripRenderer : ToolStripProfessionalRenderer
 {
-    public DarkToolStripRenderer() : base(new DarkColorTable()) { }
+    public DarkToolStripRenderer() : base(new DarkColorTable())
+    {
+        RoundedEdges = false;
+    }
 
     protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
     {
@@ -1053,7 +1425,10 @@ public sealed class DarkToolStripRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
     {
-        using var pen = new Pen(Theme.BorderSubtle);
+        // On Windows 11, DWM draws the native rounded border via DWMWA_BORDER_COLOR;
+        // on Windows 10, draw a crisp 1px border manually.
+        if (Theme.IsWindows11OrGreater) return;
+        using var pen = new Pen(Theme.BorderStrong, 1f);
         e.Graphics.DrawRectangle(pen, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1);
     }
 
@@ -1061,33 +1436,226 @@ public sealed class DarkToolStripRenderer : ToolStripProfessionalRenderer
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var rect = new RectangleF(4, 1, e.Item.Width - 8, e.Item.Height - 2);
+        var meta = e.Item.Tag as MenuItemMeta;
+        if (meta is { IsHeader: true }) return;
+
+        float dpi = Math.Max(1f, g.DpiX / 96f);
+        float insetX = 3f * dpi;
+        float insetY = 1f * dpi;
+        var rect = new RectangleF(insetX, insetY, e.Item.Width - insetX * 2f, e.Item.Height - insetY * 2f);
         if (e.Item.Selected && e.Item.Enabled)
         {
-            using var brush = new SolidBrush(Theme.BgControlHover);
-            Theme.FillRoundedRect(g, brush, rect, 5f);
+            Color hoverBg = meta is { IsDanger: true }
+                ? Theme.StatusDangerBg
+                : Theme.BgControlHover;
+            using var brush = new SolidBrush(hoverBg);
+            Theme.FillRoundedRect(g, brush, rect, 6f * dpi);
         }
     }
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
-        e.TextColor = !e.Item.Enabled ? Theme.TextMuted : Theme.TextPrimary;
-        base.OnRenderItemText(e);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+        float dpi = Math.Max(1f, g.DpiX / 96f);
+        int S(float v) => (int)Math.Round(v * dpi);
+
+        var meta = e.Item.Tag as MenuItemMeta;
+        if (meta is { IsHeader: true })
+        {
+            RenderHeaderItem(g, e.Item, meta, dpi);
+            return;
+        }
+
+        var bounds = new Rectangle(0, 0, e.Item.Width, e.Item.Height);
+        bool enabled = e.Item.Enabled;
+        bool selected = e.Item.Selected && enabled;
+        bool isChecked = e.Item is ToolStripMenuItem mi && mi.Checked;
+        bool isDanger = meta is { IsDanger: true };
+        bool hasDropDown = e.Item is ToolStripMenuItem dmi && dmi.HasDropDownItems;
+        GlyphKind glyph = meta?.Glyph ?? GlyphKind.None;
+
+        Color fg = !enabled
+            ? Theme.TextMuted
+            : isDanger
+                ? Theme.StatusDanger
+                : Theme.TextPrimary;
+
+        Color iconColor = !enabled
+            ? Color.FromArgb(72, 72, 80)
+            : isDanger
+                ? Theme.StatusDanger
+                : (selected || isChecked ? Theme.TextPrimary : Theme.TextSecondary);
+
+        int leftX = S(12);
+        float iconSize = 13.5f * dpi;
+        if (glyph != GlyphKind.None)
+        {
+            var gRect = new RectangleF(leftX, (bounds.Height - iconSize) / 2f, iconSize, iconSize);
+            ModernButton.DrawGlyph(g, glyph, gRect, iconColor);
+            leftX += (int)Math.Ceiling(iconSize) + S(10);
+        }
+        else if (isChecked)
+        {
+            var gRect = new RectangleF(leftX, (bounds.Height - iconSize) / 2f, iconSize, iconSize);
+            ModernButton.DrawGlyph(g, GlyphKind.Check, gRect, Theme.StatusLive);
+            leftX += (int)Math.Ceiling(iconSize) + S(10);
+        }
+        else if (e.Item is ToolStripMenuItem anyMi && anyMi.Owner is ToolStripDropDownMenu)
+        {
+            // Keep consistent left alignment in checkable submenus.
+            leftX += (int)Math.Ceiling(iconSize) + S(10);
+        }
+
+        int rightReserved = S(12);
+        if (hasDropDown)
+        {
+            rightReserved += S(16);
+        }
+        else if (isChecked && glyph != GlyphKind.None)
+        {
+            // When an item has BOTH a left icon and a Checked state (e.g. Mute / Auto-start),
+            // render a crisp green status dot on the right.
+            float dotD = 6.2f * dpi;
+            float dx = bounds.Width - 13f * dpi - dotD;
+            float dy = (bounds.Height - dotD) / 2f;
+            using var dotBrush = new SolidBrush(Theme.StatusLive);
+            g.FillEllipse(dotBrush, dx, dy, dotD, dotD);
+            rightReserved += S(16);
+        }
+
+        if (!string.IsNullOrWhiteSpace(meta?.RightHint))
+        {
+            using var hintFont = Theme.FontMono(7.8f, FontStyle.Regular);
+            var hintSize = TextRenderer.MeasureText(meta.RightHint, hintFont, new Size(S(140), bounds.Height), TextFormatFlags.NoPadding);
+            var hintRect = new Rectangle(bounds.Width - rightReserved - hintSize.Width - S(2), 0, hintSize.Width + S(2), bounds.Height);
+            TextRenderer.DrawText(
+                g,
+                meta.RightHint,
+                hintFont,
+                hintRect,
+                isChecked && glyph != GlyphKind.None ? Theme.StatusLive : Theme.TextMuted,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            rightReserved += hintSize.Width + S(10);
+        }
+
+        var textRect = new Rectangle(leftX, 0, Math.Max(S(16), bounds.Width - leftX - rightReserved), bounds.Height);
+        TextRenderer.DrawText(
+            g,
+            e.Item.Text,
+            e.Item.Font,
+            textRect,
+            fg,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+    }
+
+    private static void RenderHeaderItem(Graphics g, ToolStripItem item, MenuItemMeta meta, float dpi)
+    {
+        int S(float v) => (int)Math.Round(v * dpi);
+        int w = item.Width;
+        int h = item.Height;
+
+        // Subtle recessed card surface for the status header
+        var cardRect = new RectangleF(4f * dpi, 2f * dpi, w - 8f * dpi, h - 4f * dpi);
+        using (var bg = new SolidBrush(Theme.BgWell))
+            Theme.FillRoundedRect(g, bg, cardRect, 7f * dpi);
+        using (var border = new Pen(Theme.DividerLine, 1f))
+            Theme.DrawRoundedRect(g, border, cardRect, 7f * dpi);
+
+        Color dotColor = meta.StatusDotColor ?? Theme.StatusIdle;
+        float dotCx = 18f * dpi;
+        float dotCy = 18f * dpi;
+        float dotR = 3.5f * dpi;
+        if (dotColor != Theme.StatusIdle)
+        {
+            float haloR = 6.5f * dpi;
+            using var halo = new SolidBrush(Color.FromArgb(46, dotColor.R, dotColor.G, dotColor.B));
+            g.FillEllipse(halo, dotCx - haloR, dotCy - haloR, haloR * 2f, haloR * 2f);
+        }
+        using (var core = new SolidBrush(dotColor))
+            g.FillEllipse(core, dotCx - dotR, dotCy - dotR, dotR * 2f, dotR * 2f);
+
+        int rightPad = S(12);
+        if (!string.IsNullOrWhiteSpace(meta.VersionPill))
+        {
+            using var pillFont = Theme.FontMono(7.2f, FontStyle.Regular);
+            var pillSz = TextRenderer.MeasureText(meta.VersionPill, pillFont, new Size(S(84), S(20)), TextFormatFlags.NoPadding);
+            int pw = pillSz.Width + S(10);
+            int ph = S(18);
+            var pillRect = new RectangleF(w - rightPad - pw, 9f * dpi, pw, ph);
+            using (var pb = new SolidBrush(Theme.BgControl))
+                Theme.FillRoundedRect(g, pb, pillRect, ph / 2f);
+            using (var pp = new Pen(Theme.BorderSubtle, 1f))
+                Theme.DrawRoundedRect(g, pp, pillRect, ph / 2f);
+            TextRenderer.DrawText(
+                g,
+                meta.VersionPill,
+                pillFont,
+                Rectangle.Round(pillRect),
+                Theme.TextSecondary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            rightPad += pw + S(6);
+        }
+
+        using (var titleFont = Theme.FontDisplay(9.2f, FontStyle.Bold))
+        {
+            var titleRect = new Rectangle(S(29), S(6), Math.Max(S(20), w - S(29) - rightPad), S(23));
+            TextRenderer.DrawText(
+                g,
+                item.Text,
+                titleFont,
+                titleRect,
+                Theme.TextPrimary,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+
+        if (!string.IsNullOrWhiteSpace(meta.Subtitle))
+        {
+            using var subFont = Theme.FontMono(7.6f, FontStyle.Regular);
+            var subRect = new Rectangle(S(14), S(28), Math.Max(S(20), w - S(26)), S(18));
+            TextRenderer.DrawText(
+                g,
+                meta.Subtitle,
+                subFont,
+                subRect,
+                Theme.TextSecondary,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+    }
+
+    protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float dpi = Math.Max(1f, g.DpiX / 96f);
+        Color color = e.Item is { Enabled: true, Selected: true }
+            ? Theme.TextPrimary
+            : Theme.TextSecondary;
+        float sz = 10f * dpi;
+        float x = e.Item != null ? e.Item.Width - 20f * dpi : e.ArrowRectangle.X;
+        float y = e.Item != null ? (e.Item.Height - sz) / 2f : e.ArrowRectangle.Y + (e.ArrowRectangle.Height - sz) / 2f;
+        ModernButton.DrawGlyph(g, GlyphKind.ChevronRight, new RectangleF(x, y, sz, sz), color);
     }
 
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
     {
+        float dpi = Math.Max(1f, e.Graphics.DpiX / 96f);
         int y = e.Item.Height / 2;
-        using var pen = new Pen(Theme.DividerLine);
-        e.Graphics.DrawLine(pen, 10, y, e.Item.Width - 10, y);
+        int inset = (int)Math.Round(10 * dpi);
+        using var pen = new Pen(Theme.DividerLine, 1f);
+        e.Graphics.DrawLine(pen, inset, y, e.Item.Width - inset, y);
     }
 
     protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
     {
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        var r = new RectangleF(e.ImageRectangle.X + 2, e.ImageRectangle.Y + 2, e.ImageRectangle.Width - 4, e.ImageRectangle.Height - 4);
-        ModernButton.DrawGlyph(g, GlyphKind.Check, r, Theme.TextPrimary);
+        // Handled directly inside OnRenderItemText for unified vector alignment.
+    }
+
+    protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)
+    {
+        // Handled directly inside OnRenderItemText for crisp DPI-aware vector icons.
     }
 
     private sealed class DarkColorTable : ProfessionalColorTable
@@ -1096,7 +1664,7 @@ public sealed class DarkToolStripRenderer : ToolStripProfessionalRenderer
         public override Color ImageMarginGradientBegin => Theme.BgCard;
         public override Color ImageMarginGradientMiddle => Theme.BgCard;
         public override Color ImageMarginGradientEnd => Theme.BgCard;
-        public override Color MenuBorder => Theme.BorderSubtle;
+        public override Color MenuBorder => Theme.BorderStrong;
         public override Color MenuItemBorder => Color.Transparent;
         public override Color MenuItemSelected => Theme.BgControlHover;
         public override Color SeparatorDark => Theme.DividerLine;

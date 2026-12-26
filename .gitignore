@@ -14,6 +14,8 @@ desktop/bin/
 desktop/obj/
 desktop/publish/
 release-assets/
+release-desktop/
+release-android/
 *.zip
 .vs/
 .DS_Store

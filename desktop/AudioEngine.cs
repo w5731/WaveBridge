@@ -63,6 +63,7 @@ public sealed class AudioEngine : IDisposable
     private const byte FramePing = 6;
     private const byte FramePeerInfo = 7;
     private const byte FrameConfig = 8;
+    private const byte FramePlaybackState = 9;
 
     private sealed class Session
     {
@@ -131,6 +132,11 @@ public sealed class AudioEngine : IDisposable
     private volatile bool _isListening;
     private volatile bool _isConnected;
     private volatile bool _isPlaying;
+    private volatile int _peerPlaybackHint = -1; // -1 = unknown, 0 = paused, 1 = playing
+    private long _lastPhoneSignalTs;
+    private int _consecutiveActiveFrames;
+    private long _manualToggleTs;
+    private volatile bool _manualToggleTarget;
     private volatile string? _listenError;
     private volatile string? _lastError;
     private volatile int _rxSampleRate = 48000;
@@ -277,10 +283,13 @@ public sealed class AudioEngine : IDisposable
         if (s == null || (TransferMode)s.Mode == TransferMode.PcToPhone) return;
 
         SendCommand(PlaybackCommand.PlayPause);
-        _isPlaying = !_isPlaying;
+        bool target = !_isPlaying;
+        _manualToggleTarget = target;
+        Interlocked.Exchange(ref _manualToggleTs, Stopwatch.GetTimestamp());
+        _isPlaying = target;
         if (_smtc.IsEnabled)
         {
-            _smtc.PlaybackStatus = _isPlaying ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
+            _smtc.PlaybackStatus = target ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
         }
         RaiseStateChanged();
     }
@@ -454,6 +463,7 @@ public sealed class AudioEngine : IDisposable
 
             _rxAnalyzer.Reset();
             _txAnalyzer.Reset();
+            ResetPhonePlaybackTracking();
             _sessionStartTimestamp = Stopwatch.GetTimestamp();
             _bytesSinceRateMark = 0;
             _rateMarkTimestamp = _sessionStartTimestamp;
@@ -492,7 +502,7 @@ public sealed class AudioEngine : IDisposable
                 if (wasCurrent)
                 {
                     _isConnected = false;
-                    _isPlaying = false;
+                    ResetPhonePlaybackTracking();
                     _rxAnalyzer.Reset();
                     _txAnalyzer.Reset();
                     SetSmtcActive(false);
@@ -552,6 +562,13 @@ public sealed class AudioEngine : IDisposable
                         ApplyRemoteConfig(s, buf[0], buf[1], buf[2]);
                     }
                     break;
+                case FramePlaybackState:
+                    if (len >= 1)
+                    {
+                        _peerPlaybackHint = buf[0] <= 1 ? buf[0] : -1;
+                        EvaluatePhonePlaybackState(s);
+                    }
+                    break;
             }
         }
     }
@@ -563,11 +580,12 @@ public sealed class AudioEngine : IDisposable
         {
             while (!s.Cts.IsCancellationRequested)
             {
-                await Task.Delay(PingIntervalMs / 2, s.Cts.Token).ConfigureAwait(false);
+                await Task.Delay(250, s.Cts.Token).ConfigureAwait(false);
                 if (Stopwatch.GetElapsedTime(Interlocked.Read(ref s.LastSendTs)).TotalMilliseconds >= PingIntervalMs)
                 {
                     SendRaw(s, ping, ping.Length);
                 }
+                EvaluatePhonePlaybackState(s);
             }
         }
         catch (OperationCanceledException) { }
@@ -592,12 +610,18 @@ public sealed class AudioEngine : IDisposable
             {
                 StopPlayback();
                 _rxAnalyzer.Reset();
+                ResetPhonePlaybackTracking();
+            }
+            else if (mode == TransferMode.Bidirectional)
+            {
+                // In duplex mode Android's AudioManager.isMusicActive() includes RxPlayer,
+                // so rely on the excludeUid-captured PCM stream energy instead.
+                _peerPlaybackHint = -1;
             }
             if (mode == TransferMode.PhoneToPc) _txAnalyzer.Reset();
 
             StartLoopback(s);
 
-            _isPlaying = phoneAudioPlays;
             SetSmtcActive(phoneAudioPlays);
             SendState(s);
         }
@@ -734,10 +758,134 @@ public sealed class AudioEngine : IDisposable
 
         _rxSampleRate = rate;
         _rxChannels = channels;
-        _rxAnalyzer.Push(MemoryMarshal.Cast<byte, short>(pcm), channels, rate);
+        ReadOnlySpan<short> rawSamples = MemoryMarshal.Cast<byte, short>(pcm);
+        _rxAnalyzer.Push(rawSamples, channels, rate);
+        UpdatePhoneAudioActivity(s, rawSamples);
         ApplyVolumeInPlace(pcm);
         EnsurePlayback(rate, channels);
         PushSamplesWithLatencyGuard(buf, 5, pcmLen, channels * 2, drain);
+    }
+
+    private void ResetPhonePlaybackTracking()
+    {
+        _isPlaying = false;
+        _peerPlaybackHint = -1;
+        Interlocked.Exchange(ref _lastPhoneSignalTs, 0);
+        Interlocked.Exchange(ref _consecutiveActiveFrames, 0);
+        Interlocked.Exchange(ref _manualToggleTs, 0);
+    }
+
+    private void UpdatePhoneAudioActivity(Session s, ReadOnlySpan<short> samples)
+    {
+        // Incoming PCM is captured on Android via AudioPlaybackCapture with excludeUid(self)
+        // and inspected before local volume/mute scaling, so digital silence (peak < 24 ≈ -63 dBFS)
+        // reliably reflects paused playback even when PC playback is muted.
+        bool hasSignal = false;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            int v = samples[i];
+            if (v >= 24 || v <= -24)
+            {
+                hasSignal = true;
+                break;
+            }
+        }
+
+        if (hasSignal)
+        {
+            Interlocked.Exchange(ref _lastPhoneSignalTs, Stopwatch.GetTimestamp());
+            int streak = Interlocked.Increment(ref _consecutiveActiveFrames);
+            if (streak >= 2)
+            {
+                EvaluatePhonePlaybackState(s);
+            }
+        }
+        else
+        {
+            Interlocked.Exchange(ref _consecutiveActiveFrames, 0);
+            EvaluatePhonePlaybackState(s);
+        }
+    }
+
+    private void EvaluatePhonePlaybackState(Session s)
+    {
+        if (s.Cts.IsCancellationRequested || (TransferMode)s.Mode == TransferMode.PcToPhone)
+        {
+            if (_isPlaying)
+            {
+                _isPlaying = false;
+                UpdateSmtcPlaybackStatus();
+                RaiseStateChanged();
+            }
+            return;
+        }
+
+        long now = Stopwatch.GetTimestamp();
+        long lastSig = Interlocked.Read(ref _lastPhoneSignalTs);
+        double silenceMs = lastSig > 0 ? Stopwatch.GetElapsedTime(lastSig, now).TotalMilliseconds : 1e9;
+        bool activelyStreamingAudio = Volatile.Read(ref _consecutiveActiveFrames) >= 2 && silenceMs < 300;
+        int peerHint = (TransferMode)s.Mode == TransferMode.PhoneToPc ? _peerPlaybackHint : -1;
+
+        bool detectedPlaying;
+        if (activelyStreamingAudio)
+        {
+            detectedPlaying = true;
+        }
+        else if (peerHint == 0)
+        {
+            // Android explicitly reports !isMusicActive() and no active PCM signal.
+            detectedPlaying = false;
+        }
+        else if (peerHint == 1)
+        {
+            // Android reports isMusicActive(): tolerate up to 3.5 s of silence for spoken-word /
+            // audiobook pauses without flickering the Play/Pause button.
+            detectedPlaying = silenceMs < 3500;
+        }
+        else
+        {
+            // Legacy client or Bidirectional mode: rely on captured PCM energy with 1.5 s hold.
+            detectedPlaying = silenceMs < 1500;
+        }
+
+        long toggleTs = Interlocked.Read(ref _manualToggleTs);
+        if (toggleTs != 0)
+        {
+            double sinceToggleMs = Stopwatch.GetElapsedTime(toggleTs, now).TotalMilliseconds;
+            bool target = _manualToggleTarget;
+            if (detectedPlaying == target)
+            {
+                Interlocked.CompareExchange(ref _manualToggleTs, 0, toggleTs);
+            }
+            else if (sinceToggleMs < 1300)
+            {
+                // Keep optimistic UI state briefly while phone media player reacts & buffer drains/fills.
+                return;
+            }
+            else
+            {
+                Interlocked.CompareExchange(ref _manualToggleTs, 0, toggleTs);
+            }
+        }
+
+        if (_isPlaying != detectedPlaying)
+        {
+            _isPlaying = detectedPlaying;
+            UpdateSmtcPlaybackStatus();
+            RaiseStateChanged();
+        }
+    }
+
+    private void UpdateSmtcPlaybackStatus()
+    {
+        try
+        {
+            if (_smtc.IsEnabled)
+            {
+                _smtc.PlaybackStatus = _isPlaying ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
+            }
+        }
+        catch { }
     }
 
     private void ApplyVolumeInPlace(Span<byte> frameBytes)
@@ -1128,7 +1276,9 @@ public sealed class AudioEngine : IDisposable
         try
         {
             _smtc.IsEnabled = active;
-            _smtc.PlaybackStatus = active ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Closed;
+            _smtc.PlaybackStatus = !active
+                ? MediaPlaybackStatus.Closed
+                : (_isPlaying ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused);
         }
         catch { }
     }

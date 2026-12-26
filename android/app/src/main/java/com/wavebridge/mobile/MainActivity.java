@@ -523,18 +523,42 @@ public class MainActivity extends Activity implements StreamService.StateListene
         }
         updateDiscoveryStateUi("自动寻找中…", R.drawable.bg_pill_neutral, R.color.text_secondary);
         discoverer.stop();
-        discoverer.start((ip, hostName) -> {
-            if (manualHostMode || StreamService.isServiceActive()) return;
-            discoveredDevices.put(ip, hostName != null ? hostName : "");
-            if (!ip.equals(etHost.getText().toString().trim())) {
-                setHostTextProgrammatically(ip);
+
+        List<String> hints = new ArrayList<>();
+        String currentTyped = etHost.getText().toString().trim();
+        if (!currentTyped.isEmpty()) hints.add(currentTyped);
+        hints.addAll(loadRecentHosts());
+
+        discoverer.start(this, hints, new LanDiscoverer.Callback() {
+            @Override
+            public void onDeviceFound(String ip, String hostName) {
+                if (manualHostMode || StreamService.isServiceActive()) return;
+                boolean wasEmpty = discoveredDevices.isEmpty();
+                discoveredDevices.put(ip, hostName != null ? hostName : "");
+                String cur = etHost.getText().toString().trim();
+                if (cur.isEmpty() || wasEmpty) {
+                    if (!ip.equals(cur)) {
+                        setHostTextProgrammatically(ip);
+                    }
+                }
+                String label;
+                if (discoveredDevices.size() > 1) {
+                    label = "● 已发现 " + discoveredDevices.size() + " 台";
+                } else {
+                    label = (hostName != null && !hostName.isEmpty())
+                            ? "● 已发现 · " + hostName
+                            : "● 已自动发现";
+                }
+                updateDiscoveryStateUi(label, R.drawable.bg_pill_live, R.color.status_live);
+                renderHostChips();
+                refreshBridgePreview();
             }
-            String label = (hostName != null && !hostName.isEmpty())
-                    ? "● 已发现 · " + hostName
-                    : "● 已自动发现";
-            updateDiscoveryStateUi(label, R.drawable.bg_pill_live, R.color.status_live);
-            renderHostChips();
-            refreshBridgePreview();
+
+            @Override
+            public void onStatusChanged(String statusLabel) {
+                if (manualHostMode || StreamService.isServiceActive() || !discoveredDevices.isEmpty()) return;
+                updateDiscoveryStateUi(statusLabel, R.drawable.bg_pill_neutral, R.color.text_secondary);
+            }
         });
     }
 

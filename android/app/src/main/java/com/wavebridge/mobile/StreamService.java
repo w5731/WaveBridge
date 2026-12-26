@@ -68,6 +68,7 @@ public class StreamService extends Service {
     private static final byte FRAME_PING = 6;
     private static final byte FRAME_PEER_INFO = 7;
     private static final byte FRAME_CONFIG = 8;
+    private static final byte FRAME_PLAYBACK_STATE = 9;
 
     // 48 kHz * 2 ch * 2 bytes * 20 ms = 3840 bytes
     private static final int SAMPLE_RATE = 48000;
@@ -136,6 +137,7 @@ public class StreamService extends Service {
     private volatile Socket activeSocket;
     private volatile OutputStream activeOut;
     private volatile long lastSendMs;
+    private volatile int lastSentPlaybackState = -1;
     private Thread sessionThread;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -596,6 +598,8 @@ public class StreamService extends Service {
                         activeOut = out;
                     }
                     sendPeerInfo();
+                    lastSentPlaybackState = -1;
+                    sendPlaybackStateIfChanged(true);
 
                     final Socket pingSock = sock;
                     pinger = new Thread(() -> pingLoop(pingSock), "WaveBridge-ping");
@@ -657,6 +661,7 @@ public class StreamService extends Service {
                                     rxAnalyzer.reset();
                                 }
                                 if (!modeNeedsCapture(mode)) txAnalyzer.reset();
+                                sendPlaybackStateIfChanged(true);
                                 publishState(State.STREAMING, streamingMessage(host));
                                 break;
                             }
@@ -732,11 +737,29 @@ public class StreamService extends Service {
         byte[] ping = new byte[]{FRAME_PING, 0, 0, 0, 0};
         while (running && activeSocket == sock) {
             try {
-                Thread.sleep(PING_INTERVAL_MS / 2);
+                Thread.sleep(250);
             } catch (InterruptedException e) {
                 return;
             }
             if (SystemClock.elapsedRealtime() - lastSendMs >= PING_INTERVAL_MS) writeRaw(ping, ping.length);
+            sendPlaybackStateIfChanged(false);
+        }
+    }
+
+    private void sendPlaybackStateIfChanged(boolean force) {
+        if (activeOut == null || !modeNeedsCapture(currentMode)) return;
+        int state;
+        if (MODE_PHONE_TO_PC.equals(currentMode)) {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            state = (am != null && am.isMusicActive()) ? 1 : 0;
+        } else {
+            // In Bidirectional mode our own RxPlayer plays on USAGE_MEDIA, so let Desktop
+            // determine phone playback state from the excludeUid-captured PCM signal.
+            state = 2;
+        }
+        if (force || state != lastSentPlaybackState) {
+            lastSentPlaybackState = state;
+            sendFrame(FRAME_PLAYBACK_STATE, new byte[]{(byte) state}, 0, 1);
         }
     }
 
@@ -774,6 +797,9 @@ public class StreamService extends Service {
         if (am == null) return;
         am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
         am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+        // Report updated playback state promptly after media key dispatch.
+        mainHandler.postDelayed(() -> sendPlaybackStateIfChanged(false), 150L);
+        mainHandler.postDelayed(() -> sendPlaybackStateIfChanged(false), 450L);
     }
 
     // =========================================================================

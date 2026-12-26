@@ -4,7 +4,14 @@ using System.Net.Sockets;
 
 namespace WaveBridge;
 
-public sealed record NetworkEndpointInfo(string IpAddress, string AdapterName, string KindLabel, int Score)
+public sealed record NetworkEndpointInfo(
+    string IpAddress,
+    string AdapterName,
+    string KindLabel,
+    int Score,
+    string? SubnetMask = null,
+    string? BroadcastAddress = null,
+    bool IsVirtual = false)
 {
     public string DisplayLabel => $"{AdapterName} · {IpAddress}";
 }
@@ -66,7 +73,26 @@ public static class NetworkHelper
                                 ? "以太网"
                                 : "网络";
 
-                    list.Add(new NetworkEndpointInfo(ip.ToString(), ni.Name, kind, score));
+                    string? maskStr = null;
+                    string? bcastStr = null;
+                    if (ua.IPv4Mask != null && ua.IPv4Mask.AddressFamily == AddressFamily.InterNetwork)
+                    {
+                        byte[] m = ua.IPv4Mask.GetAddressBytes();
+                        if (m.Length == 4 && (m[0] | m[1] | m[2] | m[3]) != 0)
+                        {
+                            maskStr = ua.IPv4Mask.ToString();
+                            byte[] bc =
+                            [
+                                (byte)(b[0] | ~m[0]),
+                                (byte)(b[1] | ~m[1]),
+                                (byte)(b[2] | ~m[2]),
+                                (byte)(b[3] | ~m[3])
+                            ];
+                            bcastStr = new IPAddress(bc).ToString();
+                        }
+                    }
+
+                    list.Add(new NetworkEndpointInfo(ip.ToString(), ni.Name, kind, score, maskStr, bcastStr, isVirtual));
                 }
             }
         }
@@ -90,6 +116,60 @@ public static class NetworkHelper
             if (match != null) return match;
         }
         return all[0];
+    }
+
+    /// <summary>
+    /// Picks the best local IPv4 address to advertise to a probing remote endpoint:
+    /// prefers an interface in the same IPv4 subnet as the remote peer, otherwise falls back
+    /// to the user's preferred advertised IP or highest-scoring physical adapter.
+    /// </summary>
+    public static string? FindBestIpForRemote(IPAddress? remoteAddress, string? preferredIp)
+    {
+        var all = GetCandidateEndpoints();
+        if (remoteAddress != null && remoteAddress.AddressFamily == AddressFamily.InterNetwork)
+        {
+            byte[] remoteBytes = remoteAddress.GetAddressBytes();
+            foreach (var ep in all)
+            {
+                if (string.IsNullOrWhiteSpace(ep.SubnetMask)) continue;
+                if (IPAddress.TryParse(ep.IpAddress, out var localIp) &&
+                    IPAddress.TryParse(ep.SubnetMask, out var mask))
+                {
+                    byte[] lb = localIp.GetAddressBytes();
+                    byte[] mb = mask.GetAddressBytes();
+                    if ((lb[0] & mb[0]) == (remoteBytes[0] & mb[0]) &&
+                        (lb[1] & mb[1]) == (remoteBytes[1] & mb[1]) &&
+                        (lb[2] & mb[2]) == (remoteBytes[2] & mb[2]) &&
+                        (lb[3] & mb[3]) == (remoteBytes[3] & mb[3]))
+                    {
+                        return ep.IpAddress;
+                    }
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(preferredIp)) return preferredIp;
+        return all.Count > 0 ? all[0].IpAddress : null;
+    }
+
+    /// <summary>
+    /// Returns (localIp, subnetBroadcastIp) pairs across all active non-virtual IPv4 interfaces
+    /// so discovery beacons reach devices connected to any local subnet/hotspot.
+    /// </summary>
+    public static List<(string LocalIp, IPAddress Broadcast)> GetBroadcastTargets()
+    {
+        var targets = new List<(string LocalIp, IPAddress Broadcast)>();
+        var seenBroadcasts = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var ep in GetCandidateEndpoints())
+        {
+            if (ep.IsVirtual || string.IsNullOrWhiteSpace(ep.BroadcastAddress)) continue;
+            if (IPAddress.TryParse(ep.BroadcastAddress, out var bc) &&
+                seenBroadcasts.Add($"{ep.IpAddress}->{ep.BroadcastAddress}"))
+            {
+                targets.Add((ep.IpAddress, bc));
+            }
+        }
+        return targets;
     }
 
     private static bool IsPrivateLan(byte[] b) =>

@@ -97,6 +97,10 @@ public static class Theme
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private const int DWMWA_BORDER_COLOR = 34;
     private const int DWMWCP_ROUND = 2;
+    private const int DWMWCP_ROUNDSMALL = 3;
+
+    public static bool IsWindows11OrGreater =>
+        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MARGINS
@@ -138,6 +142,30 @@ public static class Theme
         catch
         {
             // Gracefully ignore on older Windows 10 builds.
+        }
+    }
+
+    public static bool ApplyModernMenuChrome(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return false;
+        try
+        {
+            int dark = 1;
+            _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+
+            if (!IsWindows11OrGreater) return false;
+
+            int round = DWMWCP_ROUNDSMALL;
+            int hrRound = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
+
+            int borderColor = BorderStrong.R | (BorderStrong.G << 8) | (BorderStrong.B << 16);
+            _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
+
+            return hrRound == 0;
+        }
+        catch
+        {
+            return false;
         }
     }
 }

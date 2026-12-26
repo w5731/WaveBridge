@@ -60,10 +60,12 @@ public sealed class LanDiscoveryService : IDisposable
                 string text = Encoding.UTF8.GetString(result.Buffer).Trim();
                 if (!text.StartsWith(ProbePrefix, StringComparison.Ordinal)) continue;
 
-                byte[] payload = BuildAnnouncementPayload();
+                string? replyIp = NetworkHelper.FindBestIpForRemote(result.RemoteEndPoint.Address, _getAdvertisedIp());
+                byte[] payload = BuildAnnouncementPayload(replyIp);
                 if (payload.Length == 0) continue;
 
                 // Reply directly via unicast to the requesting phone's source port.
+                // Routers/NATs forward this unicast reply back across subnets.
                 await udp.SendAsync(payload, payload.Length, result.RemoteEndPoint).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -90,10 +92,24 @@ public sealed class LanDiscoveryService : IDisposable
             {
                 if (!_isConnected())
                 {
-                    byte[] payload = BuildAnnouncementPayload();
-                    if (payload.Length > 0)
+                    byte[] primaryPayload = BuildAnnouncementPayload(_getAdvertisedIp());
+                    if (primaryPayload.Length > 0)
                     {
-                        await udp.SendAsync(payload, payload.Length, broadcastEp).ConfigureAwait(false);
+                        try { await udp.SendAsync(primaryPayload, primaryPayload.Length, broadcastEp).ConfigureAwait(false); }
+                        catch { }
+                    }
+
+                    // Also emit directed subnet broadcasts on each active physical interface so
+                    // multi-NIC / hotspot setups advertise the right IP per subnet.
+                    foreach (var (localIp, subnetBcast) in NetworkHelper.GetBroadcastTargets())
+                    {
+                        byte[] payload = BuildAnnouncementPayload(localIp);
+                        if (payload.Length == 0) continue;
+                        try
+                        {
+                            await udp.SendAsync(payload, payload.Length, new IPEndPoint(subnetBcast, DiscoveryPort)).ConfigureAwait(false);
+                        }
+                        catch { }
                     }
                 }
                 await Task.Delay(2500, ct).ConfigureAwait(false);
@@ -113,9 +129,8 @@ public sealed class LanDiscoveryService : IDisposable
         }
     }
 
-    private byte[] BuildAnnouncementPayload()
+    private static byte[] BuildAnnouncementPayload(string? ip)
     {
-        string? ip = _getAdvertisedIp();
         if (string.IsNullOrWhiteSpace(ip)) return [];
 
         string host = Environment.MachineName;

@@ -145,6 +145,28 @@ jobs:
           Copy-Item "README.md", "CHANGELOG.md", "PROTOCOL.md" "$portableStage/"
           Compress-Archive -Path "$portableStage/*" -DestinationPath "$outDir/WaveBridge-v$env:VER-win-x64-portable.zip" -Force
 
+          # 3. Windows Desktop Installer (Inno Setup 6)
+          $iscc = @(
+            (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+          if ($iscc) {
+            $absPub = (Resolve-Path "desktop/publish/standalone").Path
+            $absOut = (Resolve-Path $outDir).Path
+            & $iscc `
+              "/DMyAppVersion=$env:VER" `
+              "/DPublishDir=$absPub" `
+              "/DOutputDir=$absOut" `
+              "installer\WaveBridge.iss"
+            if ($LASTEXITCODE -ne 0) {
+              throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+            }
+          } else {
+            Write-Warning "ISCC.exe not found on runner; skipping installer package."
+          }
+
       - name: Upload Desktop release assets
         uses: actions/upload-artifact@v4
         with:
@@ -274,7 +296,8 @@ jobs:
             echo ""
             echo "| 平台 | 文件 | 说明 |"
             echo "| --- | --- | --- |"
-            echo "| Windows (推荐) | \`WaveBridge-${TAG}-win-x64.exe\` | 独立单文件，无需预装 .NET 运行时，双击即用 |"
+            echo "| Windows (安装包 · 推荐) | \`WaveBridge-${TAG}-win-x64-setup.exe\` | 标准桌面安装程序，支持开始菜单、桌面图标、开机自启动与卸载 |"
+            echo "| Windows (单文件绿色版) | \`WaveBridge-${TAG}-win-x64.exe\` | 独立单文件，无需预装 .NET 运行时，双击即用 |"
             echo "| Windows (独立压缩包) | \`WaveBridge-${TAG}-win-x64-standalone.zip\` | 独立单文件 + 说明文档 |"
             echo "| Windows (轻量版) | \`WaveBridge-${TAG}-win-x64-portable.zip\` | 需系统已安装 .NET 8 Desktop Runtime |"
             echo "| Android (10+) | \`WaveBridge-${TAG}-android.apk\` | 原生 APK，支持 Android 10 (API 29) 及以上 |"

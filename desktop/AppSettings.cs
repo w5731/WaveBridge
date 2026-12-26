@@ -27,10 +27,16 @@ public sealed class AppSettings
     public string PreferredAdapter { get; set; } = string.Empty;
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool StartMinimized { get; set; } = false;
+    public bool StartMinimizedOnAutostart { get; set; } = true;
+    public bool LaunchAtStartup { get; set; } = false;
+    public bool AlwaysOnTop { get; set; } = false;
+    public int? WindowX { get; set; }
+    public int? WindowY { get; set; }
 
-    private static readonly string SettingsDir =
+    public static string SettingsDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WaveBridge");
-    private static readonly string SettingsPath = Path.Combine(SettingsDir, "settings.json");
+
+    private static readonly string SettingsPath = Path.Combine(SettingsDirectory, "settings.json");
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -63,7 +69,7 @@ public sealed class AppSettings
     {
         try
         {
-            Directory.CreateDirectory(SettingsDir);
+            Directory.CreateDirectory(SettingsDirectory);
             var json = JsonSerializer.Serialize(this, JsonOpts);
             File.WriteAllText(SettingsPath, json);
         }
