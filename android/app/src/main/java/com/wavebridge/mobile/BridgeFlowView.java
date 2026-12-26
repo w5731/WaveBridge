@@ -4,30 +4,30 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * Synchronized visual bridge strip matching WaveBridge Desktop's BridgeFlowView:
- * [Phone endpoint] ----(animated directional pulses)----> [PC endpoint].
+ * Floating machined endpoint bridge strip matching WaveBridge Desktop's Obsidian Studio BridgeFlowView:
+ * [Phone endpoint chip] ===(luminous cyan-emerald signal bus)===> [PC endpoint chip].
  */
 public class BridgeFlowView extends View {
-    private final Paint wellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint wellBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pillFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pillBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint railPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final RectF wellRect = new RectF();
     private final RectF phoneRect = new RectF();
     private final RectF pcRect = new RectF();
     private final RectF iconRect = new RectF();
@@ -64,11 +64,6 @@ public class BridgeFlowView extends View {
         density = context.getResources().getDisplayMetrics().density;
         scaledDensity = context.getResources().getDisplayMetrics().scaledDensity;
 
-        wellPaint.setColor(Color.rgb(13, 13, 15));
-        wellBorderPaint.setStyle(Paint.Style.STROKE);
-        wellBorderPaint.setColor(Color.rgb(29, 29, 33));
-        wellBorderPaint.setStrokeWidth(density);
-
         pillBorderPaint.setStyle(Paint.Style.STROKE);
         pillBorderPaint.setStrokeWidth(density);
 
@@ -80,12 +75,12 @@ public class BridgeFlowView extends View {
 
         railPaint.setStyle(Paint.Style.STROKE);
         railPaint.setStrokeCap(Paint.Cap.ROUND);
-        railPaint.setStrokeWidth(1.4f * density);
+        railPaint.setStrokeWidth(1.6f * density);
 
         arrowPaint.setStyle(Paint.Style.STROKE);
         arrowPaint.setStrokeCap(Paint.Cap.ROUND);
         arrowPaint.setStrokeJoin(Paint.Join.ROUND);
-        arrowPaint.setStrokeWidth(1.5f * density);
+        arrowPaint.setStrokeWidth(1.6f * density);
 
         idleDash = new DashPathEffect(new float[]{2.5f * density, 3.2f * density}, 0f);
     }
@@ -120,28 +115,17 @@ public class BridgeFlowView extends View {
     }
 
     @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        float half = density * 0.5f;
-        wellRect.set(half, half, w - half, h - half);
-    }
-
-    @Override
     protected void onDraw(Canvas canvas) {
         float w = getWidth();
         float h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        float outerR = 8f * density;
-        canvas.drawRoundRect(wellRect, outerR, outerR, wellPaint);
-        canvas.drawRoundRect(wellRect, outerR, outerR, wellBorderPaint);
+        float padY = 2f * density;
+        float pillH = h - padY * 2f;
+        float pillW = Math.max(102f * density, Math.min(144f * density, w * 0.37f));
 
-        float pad = 5f * density;
-        float pillH = h - pad * 2f;
-        float pillW = Math.max(96f * density, Math.min(132f * density, (w - pad * 2f) * 0.36f));
-
-        phoneRect.set(pad, pad, pad + pillW, pad + pillH);
-        pcRect.set(w - pad - pillW, pad, w - pad, pad + pillH);
+        phoneRect.set(density * 0.5f, padY, pillW, padY + pillH);
+        pcRect.set(w - pillW, padY, w - density * 0.5f, padY + pillH);
 
         boolean isPull = StreamService.MODE_PC_TO_PHONE.equals(mode);
         boolean isPush = StreamService.MODE_PHONE_TO_PC.equals(mode);
@@ -149,8 +133,8 @@ public class BridgeFlowView extends View {
         drawEndpointPill(canvas, phoneRect, true, phoneLabel, true, connected && !isPull);
         drawEndpointPill(canvas, pcRect, false, pcLabel, connected || !pcLabel.equals("电脑端"), connected && !isPush);
 
-        float trackX1 = phoneRect.right + 8f * density;
-        float trackX2 = pcRect.left - 8f * density;
+        float trackX1 = phoneRect.right + 10f * density;
+        float trackX2 = pcRect.left - 10f * density;
         if (trackX2 - trackX1 > 16f * density) {
             drawBridgeTrack(canvas, trackX1, trackX2, h * 0.5f);
         }
@@ -158,17 +142,25 @@ public class BridgeFlowView extends View {
 
     private void drawEndpointPill(Canvas canvas, RectF rect, boolean isPhone, String label,
                                   boolean active, boolean highlightSource) {
-        float r = 6f * density;
-        pillFillPaint.setColor(active ? Color.rgb(26, 26, 30) : Color.rgb(18, 18, 21));
-        pillBorderPaint.setColor(highlightSource ? Color.rgb(58, 58, 66) : Color.rgb(36, 36, 40));
+        float r = 9f * density;
+        pillFillPaint.setShader(new LinearGradient(
+                rect.left, rect.top, rect.left, rect.bottom,
+                active ? Color.rgb(31, 38, 54) : Color.rgb(20, 24, 34),
+                active ? Color.rgb(24, 30, 43) : Color.rgb(16, 20, 28),
+                Shader.TileMode.CLAMP));
+        pillBorderPaint.setColor(highlightSource
+                ? Color.argb(105, 56, 189, 248)
+                : Color.argb(34, 255, 255, 255));
         canvas.drawRoundRect(rect, r, r, pillFillPaint);
         canvas.drawRoundRect(rect, r, r, pillBorderPaint);
 
         float iconSz = 13f * density;
-        float iconX = rect.left + 8f * density;
+        float iconX = rect.left + 9f * density;
         float iconY = rect.top + (rect.height() - iconSz) * 0.5f;
-        iconPaint.setColor(highlightSource ? Color.rgb(244, 244, 245) : Color.rgb(161, 161, 170));
-        iconPaint.setStrokeWidth(1.35f * density);
+        iconPaint.setColor(highlightSource
+                ? Color.rgb(56, 189, 248)
+                : (active ? Color.rgb(148, 163, 184) : Color.rgb(100, 116, 139)));
+        iconPaint.setStrokeWidth(1.4f * density);
 
         if (isPhone) {
             iconRect.set(iconX + iconSz * 0.22f, iconY + iconSz * 0.08f,
@@ -185,9 +177,9 @@ public class BridgeFlowView extends View {
             canvas.drawLine(iconX + iconSz * 0.05f, baseY, iconX + iconSz * 0.95f, baseY, iconPaint);
         }
 
-        float textX = iconX + iconSz + 5.5f * density;
-        float maxW = Math.max(8f, rect.right - textX - 6f * density);
-        textPaint.setColor(active ? Color.rgb(244, 244, 245) : Color.rgb(110, 110, 120));
+        float textX = iconX + iconSz + 6f * density;
+        float maxW = Math.max(8f, rect.right - textX - 8f * density);
+        textPaint.setColor(active ? Color.rgb(241, 245, 249) : Color.rgb(100, 116, 139));
         CharSequence ellipsized = TextUtils.ellipsize(label, textPaint, maxW, TextUtils.TruncateAt.END);
         Paint.FontMetrics fm = textPaint.getFontMetrics();
         float textY = rect.centerY() - (fm.ascent + fm.descent) * 0.5f;
@@ -195,38 +187,49 @@ public class BridgeFlowView extends View {
     }
 
     private void drawBridgeTrack(Canvas canvas, float x1, float x2, float cy) {
-        int accent;
+        int startColor;
+        int endColor;
         if (connected) {
-            accent = warning ? Color.rgb(234, 179, 8) : Color.rgb(34, 197, 94);
+            startColor = warning ? Color.rgb(251, 191, 36) : Color.rgb(56, 189, 248);
+            endColor = warning ? Color.rgb(251, 191, 36) : Color.rgb(52, 211, 153);
         } else if (connecting) {
-            accent = Color.rgb(234, 179, 8);
+            startColor = Color.rgb(251, 191, 36);
+            endColor = Color.rgb(251, 191, 36);
         } else {
-            accent = Color.rgb(110, 110, 120);
+            startColor = Color.rgb(100, 116, 139);
+            endColor = Color.rgb(100, 116, 139);
         }
 
         boolean animate = connected || connecting;
-        int railColor = animate
-                ? Color.argb(72, Color.red(accent), Color.green(accent), Color.blue(accent))
-                : Color.rgb(52, 52, 60);
 
         if (StreamService.MODE_BIDIRECTIONAL.equals(mode)) {
-            float dy = 5.5f * density;
-            drawLane(canvas, x1, x2, cy - dy, true, railColor, accent, animate);
-            drawLane(canvas, x1, x2, cy + dy, false, railColor, accent, animate);
+            float dy = 6.2f * density;
+            drawLane(canvas, x1, x2, cy - dy, true, startColor, endColor, animate);
+            drawLane(canvas, x1, x2, cy + dy, false, endColor, startColor, animate);
         } else {
             boolean forward = !StreamService.MODE_PC_TO_PHONE.equals(mode);
-            drawLane(canvas, x1, x2, cy, forward, railColor, accent, animate);
+            drawLane(canvas, x1, x2, cy, forward, startColor, endColor, animate);
         }
     }
 
     private void drawLane(Canvas canvas, float x1, float x2, float y, boolean forward,
-                          int railColor, int accent, boolean animate) {
-        railPaint.setColor(railColor);
-        railPaint.setPathEffect(animate ? null : idleDash);
+                          int startColor, int endColor, boolean animate) {
+        if (animate) {
+            railPaint.setShader(new LinearGradient(
+                    x1, y, x2, y,
+                    Color.argb(95, Color.red(startColor), Color.green(startColor), Color.blue(startColor)),
+                    Color.argb(140, Color.red(endColor), Color.green(endColor), Color.blue(endColor)),
+                    Shader.TileMode.CLAMP));
+            railPaint.setPathEffect(null);
+        } else {
+            railPaint.setShader(null);
+            railPaint.setColor(Color.argb(66, 100, 116, 139));
+            railPaint.setPathEffect(idleDash);
+        }
         canvas.drawLine(x1, y, x2, y, railPaint);
 
-        float arrowSz = 3.8f * density;
-        arrowPaint.setColor(animate ? accent : Color.rgb(161, 161, 170));
+        float arrowSz = 3.9f * density;
+        arrowPaint.setColor(animate ? (forward ? endColor : startColor) : Color.rgb(100, 116, 139));
         arrowPath.reset();
         if (forward) {
             arrowPath.moveTo(x2 - arrowSz, y - arrowSz);
@@ -241,15 +244,28 @@ public class BridgeFlowView extends View {
 
         if (animate) {
             float span = Math.max(4f, x2 - x1 - 4f * density);
-            float r = 2.2f * density;
+            float coreR = 2.3f * density;
+            float glowR = 5.2f * density;
             for (int k = 0; k < 2; k++) {
                 float p = (phase + k * 0.5f) % 1.0f;
                 float t = forward ? p : (1.0f - p);
                 float px = x1 + 2f * density + span * t;
                 float alphaScale = (float) Math.sin(p * Math.PI);
-                int alpha = Math.max(20, Math.min(235, (int) (235 * alphaScale)));
-                dotPaint.setColor(Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent)));
-                canvas.drawCircle(px, y, r, dotPaint);
+                int coreAlpha = Math.max(20, Math.min(245, (int) (245 * alphaScale)));
+                int glowAlpha = Math.max(0, Math.min(78, (int) (78 * alphaScale)));
+
+                int rc = (int) (Color.red(startColor) + (Color.red(endColor) - Color.red(startColor)) * t);
+                int gc = (int) (Color.green(startColor) + (Color.green(endColor) - Color.green(startColor)) * t);
+                int bc = (int) (Color.blue(startColor) + (Color.blue(endColor) - Color.blue(startColor)) * t);
+
+                glowPaint.setColor(Color.argb(glowAlpha, rc, gc, bc));
+                canvas.drawCircle(px, y, glowR, glowPaint);
+
+                dotPaint.setColor(Color.argb(coreAlpha,
+                        Math.min(255, rc + 40),
+                        Math.min(255, gc + 40),
+                        Math.min(255, bc + 40)));
+                canvas.drawCircle(px, y, coreR, dotPaint);
             }
         }
     }

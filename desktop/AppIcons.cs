@@ -69,26 +69,37 @@ public static class AppIcons
 
         if (includeBadge)
         {
-            float r = rect.Width * 0.24f;
-            using var bgBrush = new SolidBrush(Color.FromArgb(24, 24, 27));
-            Theme.FillRoundedRect(g, bgBrush, rect, r);
+            float r = rect.Width * 0.26f;
+            using (var bgGrad = new LinearGradientBrush(
+                new PointF(rect.X, rect.Y),
+                new PointF(rect.X, rect.Bottom),
+                Color.FromArgb(30, 38, 54),
+                Color.FromArgb(16, 20, 30)))
+            {
+                Theme.FillRoundedRect(g, bgGrad, rect, r);
+            }
 
-            using var rimPen = new Pen(Color.FromArgb(46, 46, 52), 1f);
+            using var rimGrad = new LinearGradientBrush(
+                new PointF(rect.X, rect.Y),
+                new PointF(rect.X, rect.Bottom),
+                Color.FromArgb(72, 125, 211, 252),
+                Color.FromArgb(24, 56, 189, 248));
+            using var rimPen = new Pen(rimGrad, 1f);
             Theme.DrawRoundedRect(g, rimPen, RectangleF.Inflate(rect, -0.5f, -0.5f), r);
         }
 
         float w = rect.Width;
         float h = rect.Height;
         float cx = rect.X + w * 0.5f;
-        float cy = rect.Y + h * 0.415f;
-        float barW = Math.Max(1.6f, w * 0.078f);
+        float cy = rect.Y + h * 0.405f;
+        float barW = Math.Max(1.6f, w * 0.080f);
 
-        using var barBrush = new SolidBrush(Color.FromArgb(244, 244, 245));
+        using var barBrush = new SolidBrush(Theme.TextPrimary);
         (float xOff, float hFrac)[] bars =
         [
             (-0.27f, 0.19f),
             (-0.135f, 0.34f),
-            (0.0f, 0.44f),
+            (0.0f, 0.45f),
             (0.135f, 0.34f),
             (0.27f, 0.19f)
         ];
@@ -101,16 +112,21 @@ public static class AppIcons
             Theme.FillRoundedRect(g, barBrush, new RectangleF(bx, by, barW, bh), barW / 2f);
         }
 
-        float archStroke = Math.Max(1.5f, w * 0.064f);
-        using var archPen = new Pen(Color.FromArgb(161, 161, 170), archStroke)
+        float archStroke = Math.Max(1.5f, w * 0.068f);
+        float x0 = rect.X + w * 0.18f;
+        float x1 = rect.X + w * 0.82f;
+        float yBase = rect.Y + h * 0.79f;
+        float yCtrl = rect.Y + h * 0.61f;
+        using var archGrad = new LinearGradientBrush(
+            new PointF(x0, yBase),
+            new PointF(x1, yBase),
+            Theme.AccentStart,
+            Theme.AccentEnd);
+        using var archPen = new Pen(archGrad, archStroke)
         {
             StartCap = LineCap.Round,
             EndCap = LineCap.Round
         };
-        float x0 = rect.X + w * 0.18f;
-        float x1 = rect.X + w * 0.82f;
-        float yBase = rect.Y + h * 0.79f;
-        float yCtrl = rect.Y + h * 0.62f;
         g.DrawBezier(
             archPen,
             new PointF(x0, yBase),

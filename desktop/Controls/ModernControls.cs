@@ -5,6 +5,7 @@ namespace WaveBridge.Controls;
 public enum ButtonTone
 {
     Primary,
+    AccentSoft,
     Secondary,
     Ghost,
     DangerGhost,
@@ -50,9 +51,11 @@ public enum BadgeTone
 
 public sealed class ModernCardPanel : Panel
 {
-    public int CornerRadius { get; set; } = 12;
+    public int CornerRadius { get; set; } = 14;
     public Color FillColor { get; set; } = Theme.BgCard;
     public Color BorderColor { get; set; } = Theme.BorderSubtle;
+    public Color? AmbientGlowColor { get; set; }
+    public bool Emphasized { get; set; }
 
     public ModernCardPanel()
     {
@@ -60,24 +63,18 @@ public sealed class ModernCardPanel : Panel
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
-        BackColor = Theme.BgCanvas;
+        BackColor = Color.Transparent;
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? Theme.BgCanvas);
-
         var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        using var fill = new SolidBrush(FillColor);
-        Theme.FillRoundedRect(g, fill, rect, CornerRadius);
-
-        using var pen = new Pen(BorderColor, 1f);
-        Theme.DrawRoundedRect(g, pen, rect, CornerRadius);
-
+        Theme.PaintSurfaceCard(g, rect, CornerRadius, AmbientGlowColor, Emphasized);
         base.OnPaint(e);
     }
 }
@@ -105,30 +102,27 @@ public sealed class StatusBadge : Control
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
         Font = Theme.FontMono(7.6f, FontStyle.Regular);
-        BackColor = Theme.BgCard;
+        BackColor = Color.Transparent;
     }
 
     protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
-
-    private Color ResolveSurfaceBackColor() =>
-        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCanvas);
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        g.Clear(ResolveSurfaceBackColor());
 
         float dpi = DeviceDpi / 96f;
         (Color bg, Color fg, Color border, Color dot) = _tone switch
         {
-            BadgeTone.Live => (Theme.StatusLiveBg, Theme.StatusLive, Color.FromArgb(64, 34, 197, 94), Theme.StatusLive),
-            BadgeTone.Warn => (Theme.StatusWarnBg, Theme.StatusWarn, Color.FromArgb(72, 234, 179, 8), Theme.StatusWarn),
-            BadgeTone.Danger => (Theme.StatusDangerBg, Theme.StatusDanger, Color.FromArgb(72, 239, 68, 68), Theme.StatusDanger),
+            BadgeTone.Live => (Theme.StatusLiveBg, Theme.StatusLive, Color.FromArgb(80, 52, 211, 153), Theme.StatusLive),
+            BadgeTone.Warn => (Theme.StatusWarnBg, Theme.StatusWarn, Color.FromArgb(82, 251, 191, 36), Theme.StatusWarn),
+            BadgeTone.Danger => (Theme.StatusDangerBg, Theme.StatusDanger, Color.FromArgb(84, 251, 113, 133), Theme.StatusDanger),
             _ => (Theme.BgControl, Theme.TextSecondary, Theme.BorderSubtle, Theme.StatusIdle)
         };
 
@@ -143,6 +137,11 @@ public sealed class StatusBadge : Control
             float dr = 2.6f * dpi;
             float cx = leftPad + dr;
             float cy = Height / 2f;
+            if (_tone == BadgeTone.Live)
+            {
+                using var halo = new SolidBrush(Color.FromArgb(55, dot.R, dot.G, dot.B));
+                g.FillEllipse(halo, cx - dr * 1.8f, cy - dr * 1.8f, dr * 3.6f, dr * 3.6f);
+            }
             using var db = new SolidBrush(dot);
             g.FillEllipse(db, cx - dr, cy - dr, dr * 2f, dr * 2f);
             leftPad = (int)(cx + dr + 5 * dpi);
@@ -157,8 +156,8 @@ public sealed class StatusBadge : Control
 }
 
 /// <summary>
-/// Synchronized visual bridge strip matching Android's BridgeFlowView:
-/// [Phone endpoint] ----(animated directional pulses)----> [PC endpoint].
+/// Floating machined endpoint bridge strip without redundant outer box clutter:
+/// [Phone endpoint chip] ===(luminous signal bus)===> [PC endpoint chip].
 /// </summary>
 public sealed class BridgeFlowView : Control
 {
@@ -175,10 +174,11 @@ public sealed class BridgeFlowView : Control
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
-        BackColor = Theme.BgCard;
-        Font = Theme.FontUi(8.2f, FontStyle.Regular);
+        BackColor = Color.Transparent;
+        Font = Theme.FontUi(8.3f, FontStyle.Regular);
     }
 
     public void UpdateState(TransferMode mode, bool connected, bool warning, string phoneLabel, string pcLabel)
@@ -201,36 +201,24 @@ public sealed class BridgeFlowView : Control
         Invalidate();
     }
 
-    private Color ResolveSurfaceBackColor() =>
-        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCard);
-
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        g.Clear(ResolveSurfaceBackColor());
 
         float dpi = DeviceDpi / 96f;
-        var outer = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        using (var bg = new SolidBrush(Theme.BgWell))
-            Theme.FillRoundedRect(g, bg, outer, 8f * dpi);
-        using (var border = new Pen(Theme.DividerLine, 1f))
-            Theme.DrawRoundedRect(g, border, outer, 8f * dpi);
+        float pillH = Height - 2f * dpi;
+        float pillW = Math.Clamp(Width * 0.37f, 118f * dpi, 148f * dpi);
 
-        float pad = 5f * dpi;
-        float pillH = Height - pad * 2f;
-        float pillW = Math.Clamp((Width - pad * 2f) * 0.36f, 108f * dpi, 134f * dpi);
+        var phoneRect = new RectangleF(0.5f, 1f * dpi, pillW, pillH);
+        var pcRect = new RectangleF(Width - pillW - 0.5f, 1f * dpi, pillW, pillH);
 
-        var phoneRect = new RectangleF(pad, pad, pillW, pillH);
-        var pcRect = new RectangleF(Width - pad - pillW, pad, pillW, pillH);
-
-        bool phoneActive = _connected && (_mode != TransferMode.PcToPhone || _connected);
-        DrawEndpointPill(g, phoneRect, GlyphKind.Phone, _phoneLabel, active: phoneActive, highlightSource: _connected && _mode != TransferMode.PcToPhone, dpi);
+        DrawEndpointPill(g, phoneRect, GlyphKind.Phone, _phoneLabel, active: _connected, highlightSource: _connected && _mode != TransferMode.PcToPhone, dpi);
         DrawEndpointPill(g, pcRect, GlyphKind.Laptop, _pcLabel, active: true, highlightSource: _connected && _mode != TransferMode.PhoneToPc, dpi);
 
-        float trackX1 = phoneRect.Right + 8f * dpi;
-        float trackX2 = pcRect.Left - 8f * dpi;
+        float trackX1 = phoneRect.Right + 10f * dpi;
+        float trackX2 = pcRect.Left - 10f * dpi;
         if (trackX2 - trackX1 > 16f * dpi)
         {
             DrawBridgeTrack(g, trackX1, trackX2, Height / 2f, dpi);
@@ -239,59 +227,84 @@ public sealed class BridgeFlowView : Control
 
     private void DrawEndpointPill(Graphics g, RectangleF rect, GlyphKind icon, string label, bool active, bool highlightSource, float dpi)
     {
-        Color fillColor = active ? Theme.BgControl : Color.FromArgb(18, 18, 21);
-        Color borderColor = highlightSource ? Theme.BorderStrong : Theme.BorderSubtle;
+        Color topColor = active ? Theme.BgControlTop : Color.FromArgb(20, 24, 34);
+        Color botColor = active ? Theme.BgControl : Color.FromArgb(16, 20, 28);
+        Color borderTop = highlightSource
+            ? Color.FromArgb(100, Theme.AccentStart.R, Theme.AccentStart.G, Theme.AccentStart.B)
+            : Color.FromArgb(36, 255, 255, 255);
+        Color borderBot = Color.FromArgb(14, 255, 255, 255);
         Color fgColor = active ? Theme.TextPrimary : Theme.TextMuted;
 
-        using (var bg = new SolidBrush(fillColor))
-            Theme.FillRoundedRect(g, bg, rect, 6f * dpi);
-        using (var pen = new Pen(borderColor, 1f))
-            Theme.DrawRoundedRect(g, pen, rect, 6f * dpi);
+        float r = 9f * dpi;
+        using (var bg = new LinearGradientBrush(new PointF(rect.X, rect.Y), new PointF(rect.X, rect.Bottom), topColor, botColor))
+            Theme.FillRoundedRect(g, bg, rect, r);
+        using (var bp = new LinearGradientBrush(new PointF(rect.X, rect.Y), new PointF(rect.X, rect.Bottom), borderTop, borderBot))
+        using (var pen = new Pen(bp, 1f))
+            Theme.DrawRoundedRect(g, pen, rect, r);
 
-        float iconSz = 12f * dpi;
-        float iconX = rect.X + 8f * dpi;
+        float iconSz = 12.5f * dpi;
+        float iconX = rect.X + 9f * dpi;
         float iconY = rect.Y + (rect.Height - iconSz) / 2f;
-        ModernButton.DrawGlyph(g, icon, new RectangleF(iconX, iconY, iconSz, iconSz), highlightSource ? Theme.TextPrimary : Theme.TextSecondary);
+        Color iconColor = highlightSource ? Theme.AccentStart : (active ? Theme.TextSecondary : Theme.TextMuted);
+        ModernButton.DrawGlyph(g, icon, new RectangleF(iconX, iconY, iconSz, iconSz), iconColor);
 
-        int textX = (int)(iconX + iconSz + 5f * dpi);
-        int textW = Math.Max(10, (int)(rect.Right - textX - 6f * dpi));
+        int textX = (int)(iconX + iconSz + 6f * dpi);
+        int textW = Math.Max(10, (int)(rect.Right - textX - 8f * dpi));
         var textRect = new Rectangle(textX, (int)rect.Y, textW, (int)rect.Height);
         TextRenderer.DrawText(g, label, Font, textRect, fgColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
     }
 
     private void DrawBridgeTrack(Graphics g, float x1, float x2, float cy, float dpi)
     {
-        Color accent = !_connected
+        Color accentA = !_connected
+            ? Theme.TextMuted
+            : _warning
+                ? Theme.StatusWarn
+                : Theme.AccentStart;
+        Color accentB = !_connected
             ? Theme.TextMuted
             : _warning
                 ? Theme.StatusWarn
                 : Theme.StatusLive;
 
-        Color railColor = _connected
-            ? Color.FromArgb(70, accent.R, accent.G, accent.B)
-            : Color.FromArgb(52, 52, 60);
-
         if (_mode == TransferMode.Bidirectional)
         {
-            float dy = 5.5f * dpi;
-            DrawSingleLane(g, x1, x2, cy - dy, forward: true, railColor, accent, dpi);
-            DrawSingleLane(g, x1, x2, cy + dy, forward: false, railColor, accent, dpi);
+            float dy = 6.2f * dpi;
+            DrawSingleLane(g, x1, x2, cy - dy, forward: true, accentA, accentB, dpi);
+            DrawSingleLane(g, x1, x2, cy + dy, forward: false, accentB, accentA, dpi);
         }
         else
         {
-            DrawSingleLane(g, x1, x2, cy, forward: _mode == TransferMode.PhoneToPc, railColor, accent, dpi);
+            DrawSingleLane(g, x1, x2, cy, forward: _mode == TransferMode.PhoneToPc, accentA, accentB, dpi);
         }
     }
 
-    private void DrawSingleLane(Graphics g, float x1, float x2, float y, bool forward, Color railColor, Color accent, float dpi)
+    private void DrawSingleLane(Graphics g, float x1, float x2, float y, bool forward, Color startColor, Color endColor, float dpi)
     {
-        using var railPen = new Pen(railColor, 1.35f * dpi) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        if (!_connected) railPen.DashStyle = DashStyle.Dot;
-        g.DrawLine(railPen, x1, y, x2, y);
+        if (_connected)
+        {
+            using var railGrad = new LinearGradientBrush(
+                new PointF(x1, y),
+                new PointF(x2, y),
+                Color.FromArgb(95, startColor.R, startColor.G, startColor.B),
+                Color.FromArgb(135, endColor.R, endColor.G, endColor.B));
+            using var railPen = new Pen(railGrad, 1.6f * dpi) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawLine(railPen, x1, y, x2, y);
+        }
+        else
+        {
+            using var railPen = new Pen(Color.FromArgb(62, 100, 116, 139), 1.3f * dpi)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+                DashStyle = DashStyle.Dot
+            };
+            g.DrawLine(railPen, x1, y, x2, y);
+        }
 
-        // Direction arrowhead
-        float arrowSz = 3.6f * dpi;
-        using var arrowPen = new Pen(_connected ? accent : Theme.TextSecondary, 1.45f * dpi)
+        float arrowSz = 3.8f * dpi;
+        Color arrowColor = _connected ? (forward ? endColor : startColor) : Theme.TextMuted;
+        using var arrowPen = new Pen(arrowColor, 1.6f * dpi)
         {
             StartCap = LineCap.Round,
             EndCap = LineCap.Round,
@@ -316,18 +329,27 @@ public sealed class BridgeFlowView : Control
 
         if (_connected)
         {
-            // Animated flowing signal pulses
             float span = Math.Max(4f, x2 - x1 - 4f * dpi);
             for (int k = 0; k < 2; k++)
             {
                 float p = (_phase + k * 0.5f) % 1f;
                 float t = forward ? p : (1f - p);
                 float px = x1 + 2f * dpi + span * t;
-                float alphaScale = MathF.Sin(p * MathF.PI); // fade cleanly in and out at ends
-                int alpha = Math.Clamp((int)(235 * alphaScale), 20, 235);
-                float r = 2.1f * dpi;
-                using var dotBrush = new SolidBrush(Color.FromArgb(alpha, accent.R, accent.G, accent.B));
-                g.FillEllipse(dotBrush, px - r, y - r, r * 2f, r * 2f);
+                float alphaScale = MathF.Sin(p * MathF.PI);
+                int coreAlpha = Math.Clamp((int)(245 * alphaScale), 20, 245);
+                int glowAlpha = Math.Clamp((int)(78 * alphaScale), 0, 78);
+
+                int rC = (int)(startColor.R + (endColor.R - startColor.R) * t);
+                int gC = (int)(startColor.G + (endColor.G - startColor.G) * t);
+                int bC = (int)(startColor.B + (endColor.B - startColor.B) * t);
+
+                float glowR = 5.2f * dpi;
+                using (var glowBrush = new SolidBrush(Color.FromArgb(glowAlpha, rC, gC, bC)))
+                    g.FillEllipse(glowBrush, px - glowR, y - glowR, glowR * 2f, glowR * 2f);
+
+                float coreR = 2.3f * dpi;
+                using (var coreBrush = new SolidBrush(Color.FromArgb(coreAlpha, Math.Min(255, rC + 40), Math.Min(255, gC + 40), Math.Min(255, bC + 40))))
+                    g.FillEllipse(coreBrush, px - coreR, y - coreR, coreR * 2f, coreR * 2f);
             }
         }
     }
@@ -386,16 +408,35 @@ public sealed class ModernButton : Control
         var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
         (Color bg, Color fg, Color? border) = ResolveColors();
 
-        if (bg.A > 0)
+        if (Enabled && Tone == ButtonTone.Primary)
         {
-            using var brush = new SolidBrush(bg);
-            Theme.FillRoundedRect(g, brush, rect, CornerRadius);
+            Theme.FillAccentGradient(g, rect, CornerRadius, _hovered, _pressed);
         }
-
-        if (border.HasValue)
+        else if (Enabled && Tone == ButtonTone.Secondary)
         {
-            using var pen = new Pen(border.Value, 1f);
+            Color top = _pressed ? Theme.BgControlPress : _hovered ? Color.FromArgb(41, 50, 70) : Theme.BgControlTop;
+            Color bot = _pressed ? Theme.BgControlHover : _hovered ? Theme.BgControlHover : Theme.BgControl;
+            using (var grad = new LinearGradientBrush(new PointF(rect.X, rect.Y), new PointF(rect.X, rect.Bottom), top, bot))
+                Theme.FillRoundedRect(g, grad, rect, CornerRadius);
+
+            Color rimTop = _hovered ? Color.FromArgb(58, 255, 255, 255) : Color.FromArgb(32, 255, 255, 255);
+            Color rimBot = Color.FromArgb(12, 255, 255, 255);
+            using var rimGrad = new LinearGradientBrush(new PointF(rect.X, rect.Y), new PointF(rect.X, rect.Bottom), rimTop, rimBot);
+            using var pen = new Pen(rimGrad, 1f);
             Theme.DrawRoundedRect(g, pen, rect, CornerRadius);
+        }
+        else
+        {
+            if (bg.A > 0)
+            {
+                using var brush = new SolidBrush(bg);
+                Theme.FillRoundedRect(g, brush, rect, CornerRadius);
+            }
+            if (border.HasValue)
+            {
+                using var pen = new Pen(border.Value, 1f);
+                Theme.DrawRoundedRect(g, pen, rect, CornerRadius);
+            }
         }
 
         bool hasText = !string.IsNullOrEmpty(Text);
@@ -443,22 +484,26 @@ public sealed class ModernButton : Control
         if (!Enabled)
         {
             return Tone is ButtonTone.Ghost or ButtonTone.DangerGhost
-                ? (Color.Transparent, Color.FromArgb(63, 63, 70), null)
-                : (Color.FromArgb(20, 20, 23), Color.FromArgb(72, 72, 80), Color.FromArgb(30, 30, 34));
+                ? (Color.Transparent, Color.FromArgb(63, 72, 92), null)
+                : (Color.FromArgb(19, 23, 32), Color.FromArgb(72, 84, 106), Color.FromArgb(28, 35, 49));
         }
 
         return Tone switch
         {
             ButtonTone.Primary => (
-                _pressed ? Color.FromArgb(212, 212, 216) : _hovered ? Theme.AccentPrimaryHover : Theme.AccentPrimary,
+                Theme.AccentStart,
                 Theme.TextOnPrimary,
                 null),
+            ButtonTone.AccentSoft => (
+                _pressed ? Color.FromArgb(28, 56, 78) : _hovered ? Theme.AccentSoftHover : Theme.AccentSoftBg,
+                Theme.AccentSoftText,
+                _hovered ? Color.FromArgb(150, 56, 189, 248) : Theme.AccentSoftBorder),
             ButtonTone.DangerTint => (
-                _pressed ? Color.FromArgb(58, 24, 27) : _hovered ? Color.FromArgb(48, 21, 24) : Theme.StatusDangerBg,
+                _pressed ? Color.FromArgb(62, 26, 35) : _hovered ? Color.FromArgb(52, 22, 30) : Theme.StatusDangerBg,
                 Theme.StatusDanger,
-                Color.FromArgb(80, 239, 68, 68)),
+                Color.FromArgb(90, 251, 113, 133)),
             ButtonTone.DangerGhost => (
-                _pressed ? Color.FromArgb(78, 24, 28) : _hovered ? Color.FromArgb(54, 20, 24) : Color.Transparent,
+                _pressed ? Color.FromArgb(74, 24, 34) : _hovered ? Color.FromArgb(50, 20, 28) : Color.Transparent,
                 _hovered ? Theme.StatusDanger : Theme.TextSecondary,
                 null),
             ButtonTone.Ghost => (
@@ -759,9 +804,10 @@ public sealed class SpectrumVisualizer : Control
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
-        BackColor = Theme.BgCard;
+        BackColor = Color.Transparent;
     }
 
     public void UpdateFrame(bool active, ReadOnlySpan<float> levels)
@@ -790,55 +836,95 @@ public sealed class SpectrumVisualizer : Control
         Invalidate();
     }
 
-    private Color ResolveSurfaceBackColor() =>
-        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCard);
-
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(ResolveSurfaceBackColor());
 
         float dpi = DeviceDpi / 96f;
         var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        using (var bg = new SolidBrush(Theme.BgWell))
-            Theme.FillRoundedRect(g, bg, rect, 8f * dpi);
-        using (var border = new Pen(Theme.DividerLine, 1f))
-            Theme.DrawRoundedRect(g, border, rect, 8f * dpi);
+        float rad = 10f * dpi;
 
-        float padX = 14f * dpi;
-        float padY = 9f * dpi;
+        // Recessed OLED studio instrument well
+        using (var bg = new LinearGradientBrush(
+            new PointF(rect.X, rect.Y),
+            new PointF(rect.X, rect.Bottom),
+            Color.FromArgb(9, 12, 18),
+            Color.FromArgb(13, 17, 25)))
+        {
+            Theme.FillRoundedRect(g, bg, rect, rad);
+        }
+
+        // Subtle bottom-lit inner bevel (sunken display illusion)
+        using (var rim = new LinearGradientBrush(
+            new PointF(rect.X, rect.Y),
+            new PointF(rect.X, rect.Bottom),
+            Color.FromArgb(140, 0, 0, 0),
+            Color.FromArgb(24, 255, 255, 255)))
+        using (var border = new Pen(rim, 1f))
+        {
+            Theme.DrawRoundedRect(g, border, rect, rad);
+        }
+
+        float padX = 15f * dpi;
+        float padY = 10f * dpi;
         float usableW = Math.Max(10f, Width - padX * 2f);
         float usableH = Math.Max(8f, Height - padY * 2f);
         float cy = Height / 2f;
 
         float slotW = usableW / BarCount;
-        float barW = Math.Clamp(slotW * 0.36f, 2.2f * dpi, 4.0f * dpi);
+        float barW = Math.Clamp(slotW * 0.40f, 2.4f * dpi, 4.4f * dpi);
 
-        using var idleBrush = new SolidBrush(Color.FromArgb(46, 46, 52));
-        using var refLine = new Pen(Color.FromArgb(26, 26, 30), 1f);
-        using var peakBrush = new SolidBrush(Color.FromArgb(145, 244, 244, 245));
-
+        // Subtle center baseline
+        using var refLine = new Pen(Color.FromArgb(28, 148, 163, 184), 1f);
         g.DrawLine(refLine, padX, cy, Width - padX, cy);
+
+        // Delicate calibration ticks along top/bottom of OLED well
+        using var tickPen = new Pen(Color.FromArgb(24, 148, 163, 184), 1f);
+        for (int t = 0; t <= 4; t++)
+        {
+            float tx = padX + usableW * (t / 4f);
+            g.DrawLine(tickPen, tx, 4f * dpi, tx, 6.5f * dpi);
+            g.DrawLine(tickPen, tx, Height - 6.5f * dpi, tx, Height - 4f * dpi);
+        }
+
+        using var idleBrush = new SolidBrush(Color.FromArgb(46, 100, 116, 139));
+        using var peakBrush = new SolidBrush(Color.FromArgb(210, 224, 242, 254));
 
         for (int i = 0; i < BarCount; i++)
         {
-            float lvl = _active ? Math.Clamp(_display[i], 0.06f, 1.0f) : 0.07f;
-            float bh = Math.Max(3.5f * dpi, usableH * lvl);
+            float frac = i / (float)(BarCount - 1);
+            float centerWeight = 1f - MathF.Abs(frac - 0.5f) * 0.7f;
+            float lvl = _active ? Math.Clamp(_display[i], 0.055f, 1.0f) : (0.06f + 0.03f * centerWeight);
+            float bh = Math.Max(3.4f * dpi, usableH * lvl);
             float bx = padX + i * slotW + (slotW - barW) / 2f;
             float by = cy - bh / 2f;
 
-            if (_active)
+            if (_active && _display[i] > 0.045f)
             {
-                int alpha = Math.Clamp((int)(145 + lvl * 110), 145, 255);
-                using var activeBrush = new SolidBrush(Color.FromArgb(alpha, 244, 244, 245));
-                Theme.FillRoundedRect(g, activeBrush, new RectangleF(bx, by, barW, bh), barW / 2f);
+                // Soft acoustic glow behind active bars
+                if (lvl > 0.16f)
+                {
+                    int glowA = Math.Clamp((int)(lvl * 48f), 10, 48);
+                    using var glowBrush = new SolidBrush(Color.FromArgb(glowA, Theme.AccentStart.R, Theme.AccentStart.G, Theme.AccentStart.B));
+                    var glowRect = new RectangleF(bx - 1.8f * dpi, by - 1.5f * dpi, barW + 3.6f * dpi, bh + 3.0f * dpi);
+                    Theme.FillRoundedRect(g, glowBrush, glowRect, (barW + 3.6f * dpi) / 2f);
+                }
+
+                // Horizontal blend from Studio Sky (#38BDF8) to Precision Teal (#2DD4BF)
+                int rC = (int)(Theme.AccentStart.R + (Theme.AccentEnd.R - Theme.AccentStart.R) * frac);
+                int gC = (int)(Theme.AccentStart.G + (Theme.AccentEnd.G - Theme.AccentStart.G) * frac);
+                int bC = (int)(Theme.AccentStart.B + (Theme.AccentEnd.B - Theme.AccentStart.B) * frac);
+                int alpha = Math.Clamp((int)(165 + lvl * 90), 165, 255);
+
+                using var barBrush = new SolidBrush(Color.FromArgb(alpha, rC, gC, bC));
+                Theme.FillRoundedRect(g, barBrush, new RectangleF(bx, by, barW, bh), barW / 2f);
 
                 float pk = _peaks[i];
-                if (pk > lvl + 0.05f && pk > 0.14f)
+                if (pk > lvl + 0.04f && pk > 0.13f)
                 {
                     float ph = usableH * Math.Clamp(pk, 0.06f, 1.0f);
-                    float capH = Math.Max(1.8f * dpi, barW * 0.55f);
+                    float capH = Math.Max(1.8f * dpi, barW * 0.50f);
                     float topY = cy - ph / 2f - capH * 0.4f;
                     float botY = cy + ph / 2f - capH * 0.6f;
                     Theme.FillRoundedRect(g, peakBrush, new RectangleF(bx, topY, barW, capH), capH / 2f);
@@ -847,7 +933,11 @@ public sealed class SpectrumVisualizer : Control
             }
             else
             {
-                Theme.FillRoundedRect(g, idleBrush, new RectangleF(bx, by, barW, bh), barW / 2f);
+                // Connected-silent gets a subtle slate-cyan dim pill; disconnected is muted slate
+                using var quietBrush = _active
+                    ? new SolidBrush(Color.FromArgb(72, Theme.AccentStart.R, Theme.AccentStart.G, Theme.AccentStart.B))
+                    : new SolidBrush(Color.FromArgb(46, 100, 116, 139));
+                Theme.FillRoundedRect(g, quietBrush, new RectangleF(bx, by, barW, bh), barW / 2f);
             }
         }
     }
@@ -891,10 +981,11 @@ public sealed class ModernSlider : Control
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
         Cursor = Cursors.Hand;
-        BackColor = Theme.BgCard;
+        BackColor = Color.Transparent;
     }
 
     protected override void OnMouseEnter(EventArgs e) { _hovered = true; Invalidate(); base.OnMouseEnter(e); }
@@ -943,37 +1034,53 @@ public sealed class ModernSlider : Control
         Value = Math.Clamp((mouseX - pad) / w, 0f, 1f);
     }
 
-    private Color ResolveSurfaceBackColor() =>
-        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCard);
-
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(ResolveSurfaceBackColor());
 
         float dpi = DeviceDpi / 96f;
-        float pad = 8f * dpi;
-        float trackH = 4f * dpi;
+        float pad = 9f * dpi;
+        float trackH = 5f * dpi;
         float trackW = Math.Max(4f, Width - pad * 2f);
         float cy = Height / 2f;
         var trackRect = new RectangleF(pad, cy - trackH / 2f, trackW, trackH);
 
-        using (var trackBrush = new SolidBrush(Theme.BgControl))
+        using (var trackBrush = new SolidBrush(Theme.BgWell))
             Theme.FillRoundedRect(g, trackBrush, trackRect, trackH / 2f);
+        using (var trackBorder = new Pen(Theme.BorderSubtle, 1f))
+            Theme.DrawRoundedRect(g, trackBorder, trackRect, trackH / 2f);
 
         float fillW = trackW * (MutedVisual ? 0f : _value);
         if (fillW > 1f)
         {
             var fillRect = new RectangleF(pad, cy - trackH / 2f, Math.Max(trackH, fillW), trackH);
-            using var fillBrush = new SolidBrush(Theme.AccentPrimary);
-            Theme.FillRoundedRect(g, fillBrush, fillRect, trackH / 2f);
+            using var fillGrad = new LinearGradientBrush(
+                new PointF(pad, cy),
+                new PointF(pad + trackW, cy),
+                Theme.AccentStart,
+                Theme.AccentEnd);
+            Theme.FillRoundedRect(g, fillGrad, fillRect, trackH / 2f);
         }
 
-        float thumbR = (_dragging || _hovered ? 6.6f : 5.6f) * dpi;
+        float thumbR = (_dragging || _hovered ? 7.0f : 6.0f) * dpi;
         float thumbX = pad + trackW * _value;
-        using var thumbBrush = new SolidBrush(MutedVisual ? Theme.TextMuted : Theme.AccentPrimary);
+
+        if (!MutedVisual && (_dragging || _hovered))
+        {
+            float haloR = thumbR + 4f * dpi;
+            using var halo = new SolidBrush(Color.FromArgb(46, Theme.AccentStart.R, Theme.AccentStart.G, Theme.AccentStart.B));
+            g.FillEllipse(halo, thumbX - haloR, cy - haloR, haloR * 2f, haloR * 2f);
+        }
+
+        using var thumbBrush = new SolidBrush(MutedVisual ? Theme.TextMuted : Theme.TextPrimary);
         g.FillEllipse(thumbBrush, thumbX - thumbR, cy - thumbR, thumbR * 2f, thumbR * 2f);
+
+        if (!MutedVisual)
+        {
+            using var ringPen = new Pen(Theme.AccentStart, 1.5f * dpi);
+            g.DrawEllipse(ringPen, thumbX - thumbR, cy - thumbR, thumbR * 2f, thumbR * 2f);
+        }
     }
 }
 
@@ -1018,11 +1125,12 @@ public sealed class SegmentedSwitch : Control
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
         Cursor = Cursors.Hand;
         Font = Theme.FontUi(8.8f, FontStyle.Regular);
-        BackColor = Theme.BgCard;
+        BackColor = Color.Transparent;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -1060,21 +1168,17 @@ public sealed class SegmentedSwitch : Control
         return Math.Clamp(idx, 0, _items.Length - 1);
     }
 
-    private Color ResolveSurfaceBackColor() =>
-        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCard);
-
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(ResolveSurfaceBackColor());
 
         float dpi = DeviceDpi / 96f;
         var outer = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
         using (var bg = new SolidBrush(Theme.BgWell))
-            Theme.FillRoundedRect(g, bg, outer, 9f * dpi);
+            Theme.FillRoundedRect(g, bg, outer, 10f * dpi);
         using (var border = new Pen(Theme.BorderSubtle, 1f))
-            Theme.DrawRoundedRect(g, border, outer, 9f * dpi);
+            Theme.DrawRoundedRect(g, border, outer, 10f * dpi);
 
         if (_items.Length == 0) return;
 
@@ -1090,24 +1194,49 @@ public sealed class SegmentedSwitch : Control
 
             if (selected)
             {
-                using var fill = new SolidBrush(Theme.BgControlHover);
-                Theme.FillRoundedRect(g, fill, segRect, 7f * dpi);
-                using var pen = new Pen(Theme.BorderStrong, 1f);
-                Theme.DrawRoundedRect(g, pen, segRect, 7f * dpi);
+                using (var fill = new LinearGradientBrush(
+                    new PointF(segRect.X, segRect.Y),
+                    new PointF(segRect.X, segRect.Bottom),
+                    Color.FromArgb(36, 45, 64),
+                    Color.FromArgb(26, 33, 47)))
+                {
+                    Theme.FillRoundedRect(g, fill, segRect, 7.5f * dpi);
+                }
+                using (var rimGrad = new LinearGradientBrush(
+                    new PointF(segRect.X, segRect.Y),
+                    new PointF(segRect.X, segRect.Bottom),
+                    Color.FromArgb(56, 255, 255, 255),
+                    Color.FromArgb(14, 255, 255, 255)))
+                using (var pen = new Pen(rimGrad, 1f))
+                {
+                    Theme.DrawRoundedRect(g, pen, segRect, 7.5f * dpi);
+                }
+
+                // Luminous precision indicator bar along the bottom of the active segment
+                float barW = Math.Min(segW * 0.36f, 28f * dpi);
+                float barH = 2.2f * dpi;
+                var barRect = new RectangleF(segRect.X + (segRect.Width - barW) / 2f, segRect.Bottom - barH - 1.8f * dpi, barW, barH);
+                using var barGrad = new LinearGradientBrush(
+                    new PointF(barRect.X, barRect.Y),
+                    new PointF(barRect.Right, barRect.Y),
+                    Theme.AccentStart,
+                    Theme.AccentEnd);
+                Theme.FillRoundedRect(g, barGrad, barRect, barH / 2f);
             }
             else if (hovered)
             {
-                using var fill = new SolidBrush(Color.FromArgb(24, 24, 28));
-                Theme.FillRoundedRect(g, fill, segRect, 7f * dpi);
+                using var fill = new SolidBrush(Color.FromArgb(24, 30, 42));
+                Theme.FillRoundedRect(g, fill, segRect, 7.5f * dpi);
             }
 
-            Color fg = selected ? Theme.TextPrimary : hovered ? Theme.TextPrimary : Theme.TextSecondary;
+            Color fg = selected ? Theme.TextPrimary : hovered ? Color.FromArgb(203, 213, 225) : Theme.TextMuted;
             using var font = selected ? Theme.FontUi(Font.Size, FontStyle.Bold) : Theme.FontUi(Font.Size, FontStyle.Regular);
+            var textRect = new Rectangle((int)segRect.X, (int)segRect.Y - (selected ? (int)Math.Round(1.8f * dpi) : 0), (int)segRect.Width, (int)segRect.Height);
             TextRenderer.DrawText(
                 g,
                 _items[i],
                 font,
-                Rectangle.Round(segRect),
+                textRect,
                 fg,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
@@ -1124,32 +1253,34 @@ public sealed class ModernDropdownButton : Control
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
         Cursor = Cursors.Hand;
         Font = Theme.FontUi(9f, FontStyle.Regular);
-        BackColor = Theme.BgCard;
+        BackColor = Color.Transparent;
     }
 
     protected override void OnMouseEnter(EventArgs e) { _hovered = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { _hovered = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
 
-    private Color ResolveSurfaceBackColor() =>
-        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCard);
-
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(ResolveSurfaceBackColor());
 
         float dpi = DeviceDpi / 96f;
         var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        using (var bg = new SolidBrush(_hovered ? Theme.BgControlHover : Theme.BgControl))
-            Theme.FillRoundedRect(g, bg, rect, 8f * dpi);
-        using (var border = new Pen(_hovered ? Theme.BorderStrong : Theme.BorderSubtle, 1f))
-            Theme.DrawRoundedRect(g, border, rect, 8f * dpi);
+        Color top = _hovered ? Color.FromArgb(40, 49, 68) : Theme.BgControlTop;
+        Color bot = _hovered ? Theme.BgControlHover : Theme.BgControl;
+        using (var bg = new LinearGradientBrush(new PointF(rect.X, rect.Y), new PointF(rect.X, rect.Bottom), top, bot))
+            Theme.FillRoundedRect(g, bg, rect, 8.5f * dpi);
+
+        Color rimTop = _hovered ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(30, 255, 255, 255);
+        using (var rim = new LinearGradientBrush(new PointF(rect.X, rect.Y), new PointF(rect.X, rect.Bottom), rimTop, Color.FromArgb(12, 255, 255, 255)))
+        using (var border = new Pen(rim, 1f))
+            Theme.DrawRoundedRect(g, border, rect, 8.5f * dpi);
 
         int padL = (int)(11 * dpi);
         int chevronArea = (int)(26 * dpi);
@@ -1164,7 +1295,7 @@ public sealed class ModernDropdownButton : Control
 
         float gs = 11f * dpi;
         var gRect = new RectangleF(Width - chevronArea + (chevronArea - gs) / 2f - 2f * dpi, (Height - gs) / 2f, gs, gs);
-        ModernButton.DrawGlyph(g, GlyphKind.ChevronDown, gRect, Theme.TextSecondary);
+        ModernButton.DrawGlyph(g, GlyphKind.ChevronDown, gRect, _hovered ? Theme.TextPrimary : Theme.TextSecondary);
     }
 }
 
@@ -1200,10 +1331,11 @@ public sealed class ModernToggleSwitch : Control
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.UserPaint |
-            ControlStyles.ResizeRedraw,
+            ControlStyles.ResizeRedraw |
+            ControlStyles.SupportsTransparentBackColor,
             true);
         Cursor = Cursors.Hand;
-        BackColor = Theme.BgCard;
+        BackColor = Color.Transparent;
         TabStop = true;
     }
 
@@ -1227,38 +1359,35 @@ public sealed class ModernToggleSwitch : Control
         base.OnKeyDown(e);
     }
 
-    private Color ResolveSurfaceBackColor() =>
-        Parent is ModernCardPanel card ? card.FillColor : (Parent?.BackColor ?? Theme.BgCard);
-
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(ResolveSurfaceBackColor());
 
         float dpi = DeviceDpi / 96f;
-        float trackH = Math.Min(Height - 2f, 20f * dpi);
-        float trackW = Math.Min(Width - 2f, 36f * dpi);
+        float trackH = Math.Min(Height - 2f, 21f * dpi);
+        float trackW = Math.Min(Width - 2f, 38f * dpi);
         float tx = (Width - trackW) / 2f;
         float ty = (Height - trackH) / 2f;
         var trackRect = new RectangleF(tx, ty, trackW, trackH);
 
-        Color trackFill = !Enabled
-            ? Color.FromArgb(22, 22, 26)
-            : _checked
-                ? (_hovered ? Theme.AccentPrimaryHover : Theme.AccentPrimary)
-                : (_hovered ? Theme.BgControlHover : Theme.BgControl);
-
-        Color trackBorder = !Enabled
-            ? Theme.DividerLine
-            : _checked
-                ? Theme.AccentPrimary
+        if (Enabled && _checked)
+        {
+            Theme.FillAccentGradient(g, trackRect, trackH / 2f, _hovered, false);
+        }
+        else
+        {
+            Color trackFill = !Enabled
+                ? Color.FromArgb(20, 24, 34)
+                : (_hovered ? Theme.BgControlHover : Theme.BgWell);
+            Color trackBorder = !Enabled
+                ? Theme.DividerLine
                 : (_hovered ? Theme.BorderStrong : Theme.BorderSubtle);
-
-        using (var tb = new SolidBrush(trackFill))
-            Theme.FillRoundedRect(g, tb, trackRect, trackH / 2f);
-        using (var tp = new Pen(trackBorder, 1f))
-            Theme.DrawRoundedRect(g, tp, trackRect, trackH / 2f);
+            using (var tb = new SolidBrush(trackFill))
+                Theme.FillRoundedRect(g, tb, trackRect, trackH / 2f);
+            using (var tp = new Pen(trackBorder, 1f))
+                Theme.DrawRoundedRect(g, tp, trackRect, trackH / 2f);
+        }
 
         float pad = 3f * dpi;
         float knobD = trackH - pad * 2f;
@@ -1328,8 +1457,28 @@ public sealed class DarkContextMenuStrip : ContextMenuStrip
     protected override void OnOpening(System.ComponentModel.CancelEventArgs e)
     {
         base.OnOpening(e);
+        EnforceMenuWidth(this);
         if (IsHandleCreated) Theme.ApplyModernMenuChrome(Handle);
         ApplyChromeToSubmenus(Items);
+    }
+
+    private static void EnforceMenuWidth(ToolStripDropDownMenu menu)
+    {
+        int maxW = 0;
+        foreach (ToolStripItem it in menu.Items)
+        {
+            if (it.Available && it is ToolStripMenuItem && it.Width > maxW)
+                maxW = it.Width;
+        }
+        if (maxW > 0)
+        {
+            menu.MinimumSize = new Size(maxW + menu.Padding.Horizontal + 2, 0);
+            foreach (ToolStripItem it in menu.Items)
+            {
+                if (it is ToolStripSeparator) it.Width = maxW;
+                else if (it is ToolStripMenuItem && it.Width < maxW) it.Width = maxW;
+            }
+        }
     }
 
     private static void ApplyChromeToSubmenus(ToolStripItemCollection items)
@@ -1345,6 +1494,7 @@ public sealed class DarkContextMenuStrip : ContextMenuStrip
                 sub.ForeColor = Theme.TextPrimary;
                 sub.Font = Theme.FontUi(9.0f, FontStyle.Regular);
                 sub.Padding = new Padding(ScalePx(4, dpi), ScalePx(5, dpi), ScalePx(4, dpi), ScalePx(5, dpi));
+                EnforceMenuWidth(sub);
                 sub.Opening -= OnSubMenuOpening;
                 sub.Opening += OnSubMenuOpening;
                 ApplyChromeToSubmenus(mi.DropDownItems);
@@ -1354,9 +1504,10 @@ public sealed class DarkContextMenuStrip : ContextMenuStrip
 
     private static void OnSubMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (sender is ToolStripDropDownMenu sub && sub.IsHandleCreated)
+        if (sender is ToolStripDropDownMenu sub)
         {
-            Theme.ApplyModernMenuChrome(sub.Handle);
+            EnforceMenuWidth(sub);
+            if (sub.IsHandleCreated) Theme.ApplyModernMenuChrome(sub.Handle);
         }
     }
 

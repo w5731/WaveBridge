@@ -114,7 +114,7 @@ public sealed class MainForm : Form
         float dpi = DeviceDpi / 96f;
         int S(int v) => (int)Math.Round(v * dpi);
 
-        ClientSize = new Size(S(436), S(658));
+        ClientSize = new Size(S(456), S(696));
 
         // ============================================================
         // Header: Brand + Version Pill + Window Controls
@@ -124,7 +124,7 @@ public sealed class MainForm : Form
             Text = AppInfo.DisplayVersion,
             Tone = BadgeTone.Neutral,
             Font = Theme.FontMono(7.4f, FontStyle.Regular),
-            Bounds = new Rectangle(S(148), S(15), S(48), S(20))
+            Bounds = new Rectangle(S(152), S(16), S(48), S(20))
         };
         _badgeVersion.MouseDown += OnHeaderMouseDown;
 
@@ -132,8 +132,8 @@ public sealed class MainForm : Form
         {
             Tone = ButtonTone.Ghost,
             Glyph = GlyphKind.Settings,
-            CornerRadius = S(6),
-            Bounds = new Rectangle(S(318), S(10), S(30), S(26))
+            CornerRadius = S(7),
+            Bounds = new Rectangle(S(338), S(12), S(30), S(28))
         };
         _btnSettings.Click += (_, _) => OpenSettings();
         _toolTip.SetToolTip(_btnSettings, "偏好设置 (开机自启动 / 托盘 / 快捷方式)");
@@ -142,8 +142,8 @@ public sealed class MainForm : Form
         {
             Tone = ButtonTone.Ghost,
             Glyph = GlyphKind.Minimize,
-            CornerRadius = S(6),
-            Bounds = new Rectangle(S(352), S(10), S(30), S(26))
+            CornerRadius = S(7),
+            Bounds = new Rectangle(S(372), S(12), S(30), S(28))
         };
         _btnMinimize.Click += (_, _) => HideToTray();
         _toolTip.SetToolTip(_btnMinimize, "隐藏到托盘 (Esc)");
@@ -152,16 +152,16 @@ public sealed class MainForm : Form
         {
             Tone = ButtonTone.DangerGhost,
             Glyph = GlyphKind.Close,
-            CornerRadius = S(6),
-            Bounds = new Rectangle(S(386), S(10), S(30), S(26))
+            CornerRadius = S(7),
+            Bounds = new Rectangle(S(406), S(12), S(30), S(28))
         };
         _btnClose.Click += (_, _) => HandleCloseAction();
 
         // Update badge position precisely after measuring title font
-        using (var titleFont = Theme.FontDisplay(11f, FontStyle.Bold))
+        using (var titleFont = Theme.FontDisplay(11.2f, FontStyle.Bold))
         {
-            var titleSize = TextRenderer.MeasureText(AppInfo.ProductName, titleFont, new Size(S(200), S(26)), TextFormatFlags.NoPadding);
-            _badgeVersion.Location = new Point(S(52) + titleSize.Width + S(8), S(15));
+            var titleSize = TextRenderer.MeasureText(AppInfo.ProductName, titleFont, new Size(S(200), S(28)), TextFormatFlags.NoPadding);
+            _badgeVersion.Location = new Point(S(54) + titleSize.Width + S(8), S(16));
         }
 
         Controls.AddRange([_badgeVersion, _btnSettings, _btnMinimize, _btnClose]);
@@ -174,30 +174,29 @@ public sealed class MainForm : Form
             Items = ["手机 → 电脑", "电脑 → 手机", "双向"],
             SelectedIndex = (int)_settings.Mode,
             Font = Theme.FontUi(8.8f, FontStyle.Regular),
-            BackColor = Theme.BgCanvas,
-            Bounds = new Rectangle(S(18), S(48), S(400), S(34))
+            Bounds = new Rectangle(S(18), S(54), S(420), S(36))
         };
         _segMode.SelectedIndexChanged += OnModeChanged;
         Controls.Add(_segMode);
 
         // ============================================================
-        // Card 1: Synchronized Live Bridge Hero Card
+        // Card 1: Synchronized Live Bridge Hero Stage
         // ============================================================
         _heroCard = new ModernCardPanel
         {
-            Bounds = new Rectangle(S(18), S(92), S(400), S(222)),
-            CornerRadius = S(12)
+            Bounds = new Rectangle(S(18), S(102), S(420), S(242)),
+            CornerRadius = S(14)
         };
         _heroCard.Paint += OnHeroCardPaint;
 
         _lblStatus = new Label
         {
             Text = "等待手机连接",
-            Font = Theme.FontDisplay(10.5f, FontStyle.Bold),
+            Font = Theme.FontDisplay(10.8f, FontStyle.Bold),
             ForeColor = Theme.TextPrimary,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             AutoSize = true,
-            Location = new Point(S(32), S(13))
+            Location = new Point(S(34), S(14))
         };
 
         _badgeState = new StatusBadge
@@ -205,7 +204,7 @@ public sealed class MainForm : Form
             Text = "",
             Tone = BadgeTone.Live,
             Font = Theme.FontUi(7.4f, FontStyle.Regular),
-            Bounds = new Rectangle(S(126), S(13), S(74), S(20)),
+            Bounds = new Rectangle(S(130), S(14), S(74), S(20)),
             Visible = false
         };
 
@@ -214,9 +213,9 @@ public sealed class MainForm : Form
             Text = $"TCP {AudioEngine.ListenPort}",
             Font = Theme.FontMono(8.2f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             AutoSize = false,
-            Bounds = new Rectangle(S(216), S(12), S(168), S(22)),
+            Bounds = new Rectangle(S(226), S(14), S(178), S(22)),
             TextAlign = ContentAlignment.MiddleRight
         };
 
@@ -224,8 +223,8 @@ public sealed class MainForm : Form
         {
             Tone = ButtonTone.DangerTint,
             Glyph = GlyphKind.Disconnect,
-            CornerRadius = S(6),
-            Bounds = new Rectangle(S(360), S(11), S(24), S(24)),
+            CornerRadius = S(7),
+            Bounds = new Rectangle(S(380), S(13), S(24), S(24)),
             Visible = false
         };
         _btnDisconnect.Click += (_, _) => _engine.DisconnectClient();
@@ -233,35 +232,35 @@ public sealed class MainForm : Form
 
         _bridgeFlow = new BridgeFlowView
         {
-            Bounds = new Rectangle(S(16), S(42), S(368), S(40))
+            Bounds = new Rectangle(S(16), S(48), S(388), S(36))
         };
 
         _spectrum = new SpectrumVisualizer
         {
-            Bounds = new Rectangle(S(16), S(90), S(368), S(56))
+            Bounds = new Rectangle(S(16), S(94), S(388), S(66))
         };
 
         _lblHeroTelemetry = new Label
         {
             Text = ModeIdleHint(_settings.Mode),
-            Font = Theme.FontMono(7.9f, FontStyle.Regular),
+            Font = Theme.FontMono(8.0f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             AutoSize = false,
-            Bounds = new Rectangle(S(18), S(150), S(364), S(18)),
+            Bounds = new Rectangle(S(18), S(166), S(384), S(20)),
             TextAlign = ContentAlignment.MiddleLeft
         };
 
-        int btnY = S(174);
-        int btnH = S(36);
+        int btnY = S(192);
+        int btnH = S(38);
         _btnPrev = new ModernButton
         {
             Text = "上一集",
             Glyph = GlyphKind.Prev,
             Tone = ButtonTone.Secondary,
-            CornerRadius = S(8),
+            CornerRadius = S(10),
             Font = Theme.FontUi(8.6f, FontStyle.Regular),
-            Bounds = new Rectangle(S(16), btnY, S(104), btnH)
+            Bounds = new Rectangle(S(16), btnY, S(110), btnH)
         };
         _btnPrev.Click += (_, _) => _engine.SendCommand(PlaybackCommand.Previous);
 
@@ -270,9 +269,9 @@ public sealed class MainForm : Form
             Text = "播放 / 暂停",
             Glyph = GlyphKind.Play,
             Tone = ButtonTone.Secondary,
-            CornerRadius = S(8),
-            Font = Theme.FontUi(8.8f, FontStyle.Bold),
-            Bounds = new Rectangle(S(128), btnY, S(144), btnH)
+            CornerRadius = S(10),
+            Font = Theme.FontUi(8.9f, FontStyle.Bold),
+            Bounds = new Rectangle(S(134), btnY, S(152), btnH)
         };
         _btnPlayPause.Click += (_, _) => _engine.TogglePlayPause();
         _toolTip.SetToolTip(_btnPlayPause, "远程控制手机媒体播放 (Space)");
@@ -282,9 +281,9 @@ public sealed class MainForm : Form
             Text = "下一集",
             Glyph = GlyphKind.Next,
             Tone = ButtonTone.Secondary,
-            CornerRadius = S(8),
+            CornerRadius = S(10),
             Font = Theme.FontUi(8.6f, FontStyle.Regular),
-            Bounds = new Rectangle(S(280), btnY, S(104), btnH)
+            Bounds = new Rectangle(S(294), btnY, S(110), btnH)
         };
         _btnNext.Click += (_, _) => _engine.SendCommand(PlaybackCommand.Next);
 
@@ -293,9 +292,9 @@ public sealed class MainForm : Form
             Text = "电脑声音实时发送到手机 · 不受本机音量/静音影响",
             Font = Theme.FontUi(8.2f, FontStyle.Regular),
             ForeColor = Theme.TextSecondary,
-            BackColor = Theme.BgWell,
+            BackColor = Color.Transparent,
             AutoSize = false,
-            Bounds = new Rectangle(S(16), btnY, S(368), btnH),
+            Bounds = new Rectangle(S(16), btnY, S(388), btnH),
             TextAlign = ContentAlignment.MiddleCenter,
             Visible = false
         };
@@ -313,8 +312,8 @@ public sealed class MainForm : Form
         // ============================================================
         _netCard = new ModernCardPanel
         {
-            Bounds = new Rectangle(S(18), S(324), S(400), S(110)),
-            CornerRadius = S(12)
+            Bounds = new Rectangle(S(18), S(356), S(420), S(114)),
+            CornerRadius = S(14)
         };
 
         var lblNetTitle = new Label
@@ -322,9 +321,9 @@ public sealed class MainForm : Form
             Text = "局域网连接",
             Font = Theme.FontUi(8.8f, FontStyle.Regular),
             ForeColor = Theme.TextSecondary,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             AutoSize = true,
-            Location = new Point(S(16), S(13))
+            Location = new Point(S(16), S(14))
         };
 
         _badgeDiscovery = new StatusBadge
@@ -333,14 +332,14 @@ public sealed class MainForm : Form
             Tone = BadgeTone.Neutral,
             ShowDot = true,
             Font = Theme.FontUi(7.4f, FontStyle.Regular),
-            Bounds = new Rectangle(S(88), S(12), S(82), S(20))
+            Bounds = new Rectangle(S(92), S(13), S(86), S(20))
         };
 
         _btnAdapter = new ModernDropdownButton
         {
             Text = "Wi‑Fi",
             Font = Theme.FontUi(8.1f, FontStyle.Regular),
-            Bounds = new Rectangle(S(212), S(10), S(140), S(24))
+            Bounds = new Rectangle(S(216), S(11), S(156), S(26))
         };
         _btnAdapter.Click += OnAdapterButtonClick;
 
@@ -348,8 +347,8 @@ public sealed class MainForm : Form
         {
             Tone = ButtonTone.Ghost,
             Glyph = GlyphKind.Refresh,
-            CornerRadius = S(6),
-            Bounds = new Rectangle(S(358), S(10), S(26), S(24))
+            CornerRadius = S(7),
+            Bounds = new Rectangle(S(378), S(11), S(26), S(26))
         };
         _btnRefreshNet.Click += (_, _) => RefreshNetworkEndpoints(preserveSelection: false);
         _toolTip.SetToolTip(_btnRefreshNet, "刷新局域网网卡列表");
@@ -357,11 +356,11 @@ public sealed class MainForm : Form
         _lblIp = new Label
         {
             Text = "检测中…",
-            Font = Theme.FontMono(15.5f, FontStyle.Bold),
+            Font = Theme.FontMono(16.0f, FontStyle.Bold),
             ForeColor = Theme.TextPrimary,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             AutoSize = true,
-            Location = new Point(S(15), S(43))
+            Location = new Point(S(15), S(44))
         };
 
         _lblPort = new Label
@@ -369,9 +368,9 @@ public sealed class MainForm : Form
             Text = $":{AudioEngine.ListenPort}",
             Font = Theme.FontMono(10.0f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             AutoSize = true,
-            Location = new Point(S(198), S(49))
+            Location = new Point(S(198), S(51))
         };
 
         _btnCopyIp = new ModernButton
@@ -379,9 +378,9 @@ public sealed class MainForm : Form
             Text = "复制",
             Glyph = GlyphKind.Copy,
             Tone = ButtonTone.Secondary,
-            CornerRadius = S(8),
+            CornerRadius = S(9),
             Font = Theme.FontUi(8.6f, FontStyle.Regular),
-            Bounds = new Rectangle(S(308), S(42), S(76), S(30))
+            Bounds = new Rectangle(S(324), S(44), S(80), S(32))
         };
         _btnCopyIp.Click += (_, _) => CopyCurrentIp();
         _toolTip.SetToolTip(_btnCopyIp, "复制本机局域网 IP (Ctrl+C)");
@@ -391,8 +390,8 @@ public sealed class MainForm : Form
             Text = "局域网自动发现本机（支持跨网段）· UDP 38652 / TCP 38651",
             Font = Theme.FontUi(7.9f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCard,
-            Bounds = new Rectangle(S(16), S(82), S(368), S(18)),
+            BackColor = Color.Transparent,
+            Bounds = new Rectangle(S(16), S(85), S(388), S(18)),
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -404,8 +403,8 @@ public sealed class MainForm : Form
         // ============================================================
         _audioCard = new ModernCardPanel
         {
-            Bounds = new Rectangle(S(18), S(444), S(400), S(172)),
-            CornerRadius = S(12)
+            Bounds = new Rectangle(S(18), S(482), S(420), S(174)),
+            CornerRadius = S(14)
         };
         _audioCard.Paint += OnAudioCardPaint;
 
@@ -414,8 +413,8 @@ public sealed class MainForm : Form
             Text = "电脑音量",
             Font = Theme.FontUi(8.6f, FontStyle.Regular),
             ForeColor = Theme.TextSecondary,
-            BackColor = Theme.BgCard,
-            Bounds = new Rectangle(S(16), S(12), S(56), S(28)),
+            BackColor = Color.Transparent,
+            Bounds = new Rectangle(S(16), S(13), S(66), S(28)),
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -424,8 +423,8 @@ public sealed class MainForm : Form
             Tone = ButtonTone.Ghost,
             Glyph = _settings.Muted ? GlyphKind.Mute : GlyphKind.Volume,
             ActiveHighlight = _settings.Muted,
-            CornerRadius = S(6),
-            Bounds = new Rectangle(S(74), S(12), S(28), S(28))
+            CornerRadius = S(7),
+            Bounds = new Rectangle(S(84), S(13), S(28), S(28))
         };
         _btnMute.Click += OnMuteToggle;
         _toolTip.SetToolTip(_btnMute, "静音 / 取消静音（与手机端同步）");
@@ -434,7 +433,7 @@ public sealed class MainForm : Form
         {
             Value = Math.Clamp(_settings.Volume, 0f, 1f),
             MutedVisual = _settings.Muted,
-            Bounds = new Rectangle(S(106), S(12), S(226), S(28))
+            Bounds = new Rectangle(S(116), S(13), S(234), S(28))
         };
         _sliderVolume.ValueChanged += OnVolumeChanged;
         _sliderVolume.ValueCommitted += OnVolumeCommitted;
@@ -444,8 +443,8 @@ public sealed class MainForm : Form
             Text = FormatVolumePct(),
             Font = Theme.FontMono(8.6f, FontStyle.Regular),
             ForeColor = Theme.TextSecondary,
-            BackColor = Theme.BgCard,
-            Bounds = new Rectangle(S(336), S(12), S(48), S(28)),
+            BackColor = Color.Transparent,
+            Bounds = new Rectangle(S(352), S(13), S(52), S(28)),
             TextAlign = ContentAlignment.MiddleRight
         };
 
@@ -454,8 +453,8 @@ public sealed class MainForm : Form
             Text = DeviceRoleLabel(_settings.Mode),
             Font = Theme.FontUi(8.6f, FontStyle.Regular),
             ForeColor = Theme.TextSecondary,
-            BackColor = Theme.BgCard,
-            Bounds = new Rectangle(S(16), S(56), S(68), S(32)),
+            BackColor = Color.Transparent,
+            Bounds = new Rectangle(S(16), S(58), S(68), S(32)),
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -463,7 +462,7 @@ public sealed class MainForm : Form
         {
             Text = AudioDeviceWatcher.GetDisplayName(_engine.DeviceId),
             Font = Theme.FontUi(8.6f, FontStyle.Regular),
-            Bounds = new Rectangle(S(88), S(56), S(296), S(32))
+            Bounds = new Rectangle(S(88), S(58), S(316), S(32))
         };
         _btnDevice.Click += OnDeviceButtonClick;
 
@@ -472,8 +471,8 @@ public sealed class MainForm : Form
             Text = "延迟预设",
             Font = Theme.FontUi(8.6f, FontStyle.Regular),
             ForeColor = Theme.TextSecondary,
-            BackColor = Theme.BgCard,
-            Bounds = new Rectangle(S(16), S(104), S(78), S(20)),
+            BackColor = Color.Transparent,
+            Bounds = new Rectangle(S(16), S(106), S(78), S(20)),
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -482,8 +481,8 @@ public sealed class MainForm : Form
             Text = LatencyHintText(_settings.LatencyMode),
             Font = Theme.FontMono(7.9f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCard,
-            Bounds = new Rectangle(S(110), S(104), S(274), S(20)),
+            BackColor = Color.Transparent,
+            Bounds = new Rectangle(S(110), S(106), S(294), S(20)),
             TextAlign = ContentAlignment.MiddleRight
         };
 
@@ -492,7 +491,7 @@ public sealed class MainForm : Form
             Items = ["低延迟", "均衡", "高稳定"],
             SelectedIndex = (int)_settings.LatencyMode,
             Font = Theme.FontUi(8.5f, FontStyle.Regular),
-            Bounds = new Rectangle(S(16), S(128), S(368), S(30))
+            Bounds = new Rectangle(S(16), S(128), S(388), S(34))
         };
         _segLatency.SelectedIndexChanged += OnLatencyChanged;
 
@@ -507,8 +506,8 @@ public sealed class MainForm : Form
             Text = $"WaveBridge {AppInfo.DisplayVersion} · 局域网直连",
             Font = Theme.FontMono(7.8f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCanvas,
-            Bounds = new Rectangle(S(20), S(625), S(270), S(24)),
+            BackColor = Color.Transparent,
+            Bounds = new Rectangle(S(20), S(665), S(286), S(24)),
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -516,9 +515,9 @@ public sealed class MainForm : Form
         {
             Tone = ButtonTone.Ghost,
             ShowActiveDot = true,
-            CornerRadius = S(6),
+            CornerRadius = S(7),
             Font = Theme.FontUi(7.9f, FontStyle.Regular),
-            Bounds = new Rectangle(S(294), S(624), S(124), S(26))
+            Bounds = new Rectangle(S(314), S(664), S(124), S(26))
         };
         UpdateTrayToggleVisual();
         _btnTrayToggle.Click += (_, _) =>
@@ -725,20 +724,49 @@ public sealed class MainForm : Form
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        g.Clear(Theme.BgCanvas);
 
         float dpi = DeviceDpi / 96f;
         float S(float v) => v * dpi;
 
-        // Crisp 1px architectural frame
-        using (var border = new Pen(Theme.BorderSubtle, 1f))
+        // Subtle vertical obsidian canvas gradient
+        using (var bgGrad = new LinearGradientBrush(
+            new PointF(0, 0),
+            new PointF(0, Height),
+            Color.FromArgb(14, 18, 26),
+            Theme.BgCanvas))
+        {
+            g.FillRectangle(bgGrad, ClientRectangle);
+        }
+
+        // Whisper-soft atmospheric top glow for studio depth
+        using (var glowPath = new GraphicsPath())
+        {
+            glowPath.AddEllipse(-Width * 0.25f, -S(90), Width * 1.5f, S(220));
+            Color glowTint = _isConnectedVisual ? Theme.AccentStart : Color.FromArgb(99, 130, 196);
+            using var pgb = new PathGradientBrush(glowPath)
+            {
+                CenterColor = Color.FromArgb(_isConnectedVisual ? 22 : 14, glowTint.R, glowTint.G, glowTint.B),
+                SurroundColors = [Color.FromArgb(0, glowTint.R, glowTint.G, glowTint.B)]
+            };
+            g.FillPath(pgb, glowPath);
+        }
+
+        // Subtle footer hairline divider
+        using (var footLine = new Pen(Theme.DividerLine, 1f))
+            g.DrawLine(footLine, S(18), S(660), Width - S(18), S(660));
+
+        // Crisp architectural outer frame (visible on Win10; blends into Win11 DWM border)
+        if (!Theme.IsWindows11OrGreater)
+        {
+            using var border = new Pen(Theme.BorderStrong, 1f);
             g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        }
 
         // Vector brand mark + wordmark
-        AppIcons.DrawLogoMark(g, new RectangleF(S(18), S(12), S(26), S(26)), includeBadge: true);
+        AppIcons.DrawLogoMark(g, new RectangleF(S(18), S(12), S(28), S(28)), includeBadge: true);
 
-        using var titleFont = Theme.FontDisplay(11f, FontStyle.Bold);
-        var titleRect = new Rectangle((int)S(52), (int)S(12), (int)S(96), (int)S(26));
+        using var titleFont = Theme.FontDisplay(11.2f, FontStyle.Bold);
+        var titleRect = new Rectangle((int)S(54), (int)S(12), (int)S(112), (int)S(28));
         TextRenderer.DrawText(g, AppInfo.ProductName, titleFont, titleRect, Theme.TextPrimary, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
@@ -756,14 +784,14 @@ public sealed class MainForm : Form
                     ? Theme.StatusLive
                     : Theme.StatusIdle;
 
-        float cx = 21f * dpi;
-        float cy = 23f * dpi;
+        float cx = 22f * dpi;
+        float cy = 24.5f * dpi;
         float r = 4.0f * dpi;
 
         if (_isConnectedVisual || _isWarningVisual)
         {
-            float haloR = 7.5f * dpi;
-            using var halo = new SolidBrush(Color.FromArgb(46, dotColor.R, dotColor.G, dotColor.B));
+            float haloR = 8.0f * dpi;
+            using var halo = new SolidBrush(Color.FromArgb(52, dotColor.R, dotColor.G, dotColor.B));
             g.FillEllipse(halo, cx - haloR, cy - haloR, haloR * 2f, haloR * 2f);
         }
 
@@ -778,9 +806,9 @@ public sealed class MainForm : Form
         float dpi = DeviceDpi / 96f;
         var rect = new RectangleF(0.5f, 0.5f, _lblRouteBanner.Width - 1.5f, _lblRouteBanner.Height - 1.5f);
         using var bg = new SolidBrush(Theme.BgWell);
-        Theme.FillRoundedRect(g, bg, rect, 8f * dpi);
-        using var border = new Pen(Theme.DividerLine, 1f);
-        Theme.DrawRoundedRect(g, border, rect, 8f * dpi);
+        Theme.FillRoundedRect(g, bg, rect, 10f * dpi);
+        using var border = new Pen(Theme.BorderSubtle, 1f);
+        Theme.DrawRoundedRect(g, border, rect, 10f * dpi);
         TextRenderer.DrawText(
             g,
             _lblRouteBanner.Text,
@@ -796,8 +824,8 @@ public sealed class MainForm : Form
         using var pen = new Pen(Theme.DividerLine, 1f);
         int x1 = (int)(16 * dpi);
         int x2 = _audioCard.Width - x1;
-        e.Graphics.DrawLine(pen, x1, (int)(48 * dpi), x2, (int)(48 * dpi));
-        e.Graphics.DrawLine(pen, x1, (int)(96 * dpi), x2, (int)(96 * dpi));
+        e.Graphics.DrawLine(pen, x1, (int)(50 * dpi), x2, (int)(50 * dpi));
+        e.Graphics.DrawLine(pen, x1, (int)(99 * dpi), x2, (int)(99 * dpi));
     }
 
     private void HandleCloseAction()
@@ -874,8 +902,8 @@ public sealed class MainForm : Form
         _btnNext.Enabled = canControlPhone;
 
         _lblPeerBadge.Bounds = t.IsConnected
-            ? new Rectangle(S(212), S(12), S(142), S(22))
-            : new Rectangle(S(216), S(12), S(168), S(22));
+            ? new Rectangle(S(194), S(14), S(178), S(22))
+            : new Rectangle(S(226), S(14), S(178), S(22));
 
         if (isPcToPhone)
         {
@@ -889,13 +917,15 @@ public sealed class MainForm : Form
         {
             _btnPlayPause.Text = t.IsPlaying ? "暂停" : "播放";
             _btnPlayPause.Glyph = t.IsPlaying ? GlyphKind.Pause : GlyphKind.Play;
-            _btnPlayPause.Tone = t.IsPlaying ? ButtonTone.Primary : ButtonTone.Secondary;
+            _btnPlayPause.Tone = t.IsPlaying ? ButtonTone.AccentSoft : ButtonTone.Primary;
+            _btnPlayPause.Invalidate();
         }
         else
         {
             _btnPlayPause.Text = "播放 / 暂停";
             _btnPlayPause.Glyph = GlyphKind.Play;
             _btnPlayPause.Tone = ButtonTone.Secondary;
+            _btnPlayPause.Invalidate();
         }
 
         if (!t.IsConnected)
@@ -917,8 +947,16 @@ public sealed class MainForm : Form
             _lblFooterInfo.ForeColor = Theme.TextMuted;
         }
 
-        _heroCard.BorderColor = t.IsConnected ? Theme.BorderStrong : Theme.BorderSubtle;
+        _heroCard.Emphasized = t.IsConnected;
+        _heroCard.AmbientGlowColor = _hasErrorVisual
+            ? Theme.StatusDanger
+            : _isWarningVisual
+                ? Theme.StatusWarn
+                : t.IsConnected
+                    ? Theme.AccentStart
+                    : null;
         _heroCard.Invalidate();
+        Invalidate();
         UpdateTimerCadence();
     }
 
@@ -1061,7 +1099,7 @@ public sealed class MainForm : Form
         }
 
         float dpi = DeviceDpi / 96f;
-        _lblPort.Location = new Point(_lblIp.Left + _lblIp.PreferredWidth - (int)(2 * dpi), _lblIp.Top + (int)(6 * dpi));
+        _lblPort.Location = new Point(_lblIp.Left + _lblIp.PreferredWidth - (int)(1 * dpi), _lblIp.Top + (int)(8 * dpi));
         UpdateDiscoveryBadge(_isConnectedVisual);
         EndpointsUpdated?.Invoke();
     }
@@ -1088,7 +1126,7 @@ public sealed class MainForm : Form
                 _lblIp.Text = captured.IpAddress;
                 _btnAdapter.Text = $"{captured.KindLabel} · {captured.AdapterName}";
                 float dpi = DeviceDpi / 96f;
-                _lblPort.Location = new Point(_lblIp.Left + _lblIp.PreferredWidth - (int)(2 * dpi), _lblIp.Top + (int)(6 * dpi));
+                _lblPort.Location = new Point(_lblIp.Left + _lblIp.PreferredWidth - (int)(1 * dpi), _lblIp.Top + (int)(8 * dpi));
                 EndpointsUpdated?.Invoke();
             };
             menu.Items.Add(item);

@@ -5,37 +5,48 @@ namespace WaveBridge;
 
 public static class Theme
 {
-    // Minimalist Modern Tech Palette: Pure Neutral Carbon & Precision Monochrome
-    public static readonly Color BgCanvas = Color.FromArgb(9, 9, 11);           // #09090B
-    public static readonly Color BgCard = Color.FromArgb(18, 18, 20);           // #121214
-    public static readonly Color BgCardElevated = Color.FromArgb(22, 22, 25);   // #161619
-    public static readonly Color BgWell = Color.FromArgb(13, 13, 15);           // #0D0D0F
-    public static readonly Color BgControl = Color.FromArgb(26, 26, 30);        // #1A1A1E
-    public static readonly Color BgControlHover = Color.FromArgb(36, 36, 42);   // #24242A
-    public static readonly Color BgControlPress = Color.FromArgb(46, 46, 53);   // #2E2E35
+    // Obsidian Studio Palette: Deep Midnight Slate Surfaces + Machined Specular Rims + Acoustic Cyan-Teal Accent
+    public static readonly Color BgCanvas = Color.FromArgb(10, 13, 18);          // #0A0D12
+    public static readonly Color BgCard = Color.FromArgb(18, 22, 31);            // #12161F
+    public static readonly Color BgCardTop = Color.FromArgb(23, 28, 40);         // #171C28
+    public static readonly Color BgCardBottom = Color.FromArgb(15, 19, 27);      // #0F131B
+    public static readonly Color BgCardElevated = Color.FromArgb(24, 29, 41);    // #181D29
+    public static readonly Color BgWell = Color.FromArgb(11, 14, 20);            // #0B0E14
+    public static readonly Color BgControl = Color.FromArgb(26, 32, 45);         // #1A202D
+    public static readonly Color BgControlTop = Color.FromArgb(31, 38, 54);      // #1F2636
+    public static readonly Color BgControlHover = Color.FromArgb(35, 43, 60);    // #232B3C
+    public static readonly Color BgControlPress = Color.FromArgb(43, 52, 72);    // #2B3448
 
-    public static readonly Color BorderSubtle = Color.FromArgb(36, 36, 40);     // #242428
-    public static readonly Color BorderStrong = Color.FromArgb(58, 58, 66);     // #3A3A42
-    public static readonly Color DividerLine = Color.FromArgb(29, 29, 33);      // #1D1D21
+    public static readonly Color BorderSubtle = Color.FromArgb(35, 42, 58);      // #232A3A
+    public static readonly Color BorderStrong = Color.FromArgb(52, 64, 88);      // #344058
+    public static readonly Color BorderSpecular = Color.FromArgb(36, 255, 255, 255);
+    public static readonly Color BorderEdgeFade = Color.FromArgb(10, 255, 255, 255);
+    public static readonly Color DividerLine = Color.FromArgb(28, 35, 49);       // #1C2331
 
-    // High-contrast Monochrome Primary Accent (no neon gradients)
-    public static readonly Color AccentPrimary = Color.FromArgb(250, 250, 250); // #FAFAFA
-    public static readonly Color AccentPrimaryHover = Color.FromArgb(228, 228, 231);
-    public static readonly Color TextOnPrimary = Color.FromArgb(9, 9, 11);
+    // Signature Acoustic Accent (Luminous Sky-Cyan -> Precision Teal)
+    public static readonly Color AccentStart = Color.FromArgb(56, 189, 248);     // #38BDF8
+    public static readonly Color AccentEnd = Color.FromArgb(45, 212, 191);       // #2DD4BF
+    public static readonly Color AccentPrimary = AccentStart;
+    public static readonly Color AccentPrimaryHover = Color.FromArgb(103, 210, 252);
+    public static readonly Color AccentSoftBg = Color.FromArgb(20, 38, 52);      // Deep frosted cyan glass
+    public static readonly Color AccentSoftHover = Color.FromArgb(25, 48, 66);
+    public static readonly Color AccentSoftBorder = Color.FromArgb(105, 56, 189, 248);
+    public static readonly Color AccentSoftText = Color.FromArgb(224, 242, 254); // #E0F2FE
+    public static readonly Color TextOnPrimary = Color.FromArgb(6, 19, 26);      // #06131A
 
-    // Surgical Functional Status Colors (used strictly for state dots / semantic badges)
-    public static readonly Color StatusLive = Color.FromArgb(34, 197, 94);      // #22C55E
-    public static readonly Color StatusLiveBg = Color.FromArgb(17, 36, 24);     // #112418
-    public static readonly Color StatusIdle = Color.FromArgb(113, 113, 122);    // #71717A
-    public static readonly Color StatusWarn = Color.FromArgb(234, 179, 8);      // #EAB308
-    public static readonly Color StatusWarnBg = Color.FromArgb(36, 30, 14);     // #241E0E
-    public static readonly Color StatusDanger = Color.FromArgb(239, 68, 68);    // #EF4444
-    public static readonly Color StatusDangerBg = Color.FromArgb(38, 18, 20);   // #261214
+    // Refined Semantic Status Colors
+    public static readonly Color StatusLive = Color.FromArgb(52, 211, 153);      // #34D399
+    public static readonly Color StatusLiveBg = Color.FromArgb(14, 41, 34);      // #0E2922
+    public static readonly Color StatusIdle = Color.FromArgb(100, 116, 139);     // #64748B
+    public static readonly Color StatusWarn = Color.FromArgb(251, 191, 36);      // #FBBF24
+    public static readonly Color StatusWarnBg = Color.FromArgb(41, 33, 14);      // #29210E
+    public static readonly Color StatusDanger = Color.FromArgb(251, 113, 133);   // #FB7185
+    public static readonly Color StatusDangerBg = Color.FromArgb(44, 21, 27);    // #2C151B
 
-    // Typography Colors
-    public static readonly Color TextPrimary = Color.FromArgb(244, 244, 245);   // #F4F4F5
-    public static readonly Color TextSecondary = Color.FromArgb(161, 161, 170); // #A1A1AA
-    public static readonly Color TextMuted = Color.FromArgb(110, 110, 120);     // #6E6E78
+    // Crisp Typography Colors
+    public static readonly Color TextPrimary = Color.FromArgb(241, 245, 249);    // #F1F5F9
+    public static readonly Color TextSecondary = Color.FromArgb(148, 163, 184);  // #94A3B8
+    public static readonly Color TextMuted = Color.FromArgb(100, 116, 139);      // #64748B
 
     public static readonly string UiFontFamily = PickFont("Segoe UI Variable Text", "Microsoft YaHei UI", "Segoe UI");
     public static readonly string DisplayFontFamily = PickFont("Segoe UI Variable Display", "Microsoft YaHei UI", "Segoe UI");
@@ -92,6 +103,104 @@ public static class Theme
         g.DrawPath(pen, path);
     }
 
+    /// <summary>
+    /// Paints a machined Obsidian Glass card surface with subtle vertical gradient,
+    /// optional soft top ambient glow, and a specular top-lit rim border.
+    /// </summary>
+    public static void PaintSurfaceCard(
+        Graphics g,
+        RectangleF rect,
+        float radius,
+        Color? ambientGlow = null,
+        bool emphasized = false)
+    {
+        if (rect.Width < 2f || rect.Height < 2f) return;
+
+        using var path = CreateRoundedRect(rect, radius);
+
+        using (var bgGrad = new LinearGradientBrush(
+            new PointF(rect.X, rect.Y),
+            new PointF(rect.X, rect.Bottom),
+            BgCardTop,
+            BgCardBottom))
+        {
+            g.FillPath(bgGrad, path);
+        }
+
+        if (ambientGlow.HasValue)
+        {
+            var prevClip = g.Clip;
+            g.SetClip(path, CombineMode.Intersect);
+            try
+            {
+                Color c = ambientGlow.Value;
+                using var glowPath = new GraphicsPath();
+                float gw = rect.Width * 1.15f;
+                float gh = Math.Min(rect.Height * 0.95f, 150f);
+                glowPath.AddEllipse(rect.X + (rect.Width - gw) / 2f, rect.Y - gh * 0.55f, gw, gh);
+                using var pgb = new PathGradientBrush(glowPath)
+                {
+                    CenterColor = Color.FromArgb(30, c.R, c.G, c.B),
+                    SurroundColors = [Color.FromArgb(0, c.R, c.G, c.B)]
+                };
+                g.FillPath(pgb, glowPath);
+            }
+            finally
+            {
+                g.Clip = prevClip;
+                prevClip.Dispose();
+            }
+        }
+
+        Color rimTop = emphasized && ambientGlow.HasValue
+            ? Color.FromArgb(72, ambientGlow.Value.R, ambientGlow.Value.G, ambientGlow.Value.B)
+            : Color.FromArgb(38, 255, 255, 255);
+        Color rimBottom = Color.FromArgb(12, 255, 255, 255);
+
+        using var rimGrad = new LinearGradientBrush(
+            new PointF(rect.X, rect.Y),
+            new PointF(rect.X, rect.Bottom),
+            rimTop,
+            rimBottom);
+        using var rimPen = new Pen(rimGrad, 1f);
+        g.DrawPath(rimPen, path);
+    }
+
+    public static void FillAccentGradient(Graphics g, RectangleF rect, float radius, bool hovered = false, bool pressed = false)
+    {
+        if (rect.Width < 2f || rect.Height < 2f) return;
+        Color c1 = pressed
+            ? Color.FromArgb(38, 162, 219)
+            : hovered
+                ? Color.FromArgb(90, 204, 252)
+                : AccentStart;
+        Color c2 = pressed
+            ? Color.FromArgb(32, 182, 165)
+            : hovered
+                ? Color.FromArgb(74, 224, 206)
+                : AccentEnd;
+
+        using var path = CreateRoundedRect(rect, radius);
+        using (var grad = new LinearGradientBrush(
+            new PointF(rect.X, rect.Y),
+            new PointF(rect.Right, rect.Bottom),
+            c1,
+            c2))
+        {
+            g.FillPath(grad, path);
+        }
+
+        // Subtle machined top highlight sheen inside CTA pill
+        var inner = RectangleF.Inflate(rect, -0.75f, -0.75f);
+        using var sheenGrad = new LinearGradientBrush(
+            new PointF(inner.X, inner.Y),
+            new PointF(inner.X, inner.Bottom),
+            Color.FromArgb(75, 255, 255, 255),
+            Color.FromArgb(0, 255, 255, 255));
+        using var sheenPen = new Pen(sheenGrad, 1f);
+        DrawRoundedRect(g, sheenPen, inner, Math.Max(1f, radius - 0.75f));
+    }
+
     // Windows 11 DWM rounded corners & dark shadow frame
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
@@ -133,7 +242,7 @@ public static class Theme
             int round = DWMWCP_ROUND;
             _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
 
-            int borderColor = BorderSubtle.R | (BorderSubtle.G << 8) | (BorderSubtle.B << 16);
+            int borderColor = BorderStrong.R | (BorderStrong.G << 8) | (BorderStrong.B << 16);
             _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
 
             var margins = new MARGINS { Left = 1, Right = 1, Top = 1, Bottom = 1 };

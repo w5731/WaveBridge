@@ -66,7 +66,7 @@ public sealed class SettingsForm : Form
         var cardStartup = new ModernCardPanel
         {
             Bounds = new Rectangle(S(18), S(50), S(368), S(264)),
-            CornerRadius = S(12)
+            CornerRadius = S(14)
         };
         cardStartup.Paint += (_, e) => PaintRowDividers(e.Graphics, cardStartup.Width, S, [52, 104, 156, 208]);
 
@@ -125,7 +125,7 @@ public sealed class SettingsForm : Form
         var cardIntegration = new ModernCardPanel
         {
             Bounds = new Rectangle(S(18), S(326), S(368), S(156)),
-            CornerRadius = S(12)
+            CornerRadius = S(14)
         };
         cardIntegration.Paint += (_, e) => PaintRowDividers(e.Graphics, cardIntegration.Width, S, [52, 104]);
 
@@ -147,7 +147,7 @@ public sealed class SettingsForm : Form
             Text = "配置与数据目录",
             Font = Theme.FontUi(8.8f, FontStyle.Regular),
             ForeColor = Theme.TextPrimary,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             Bounds = new Rectangle(S(16), S(112), S(220), S(18)),
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -156,7 +156,7 @@ public sealed class SettingsForm : Form
             Text = @"%LocalAppData%\WaveBridge",
             Font = Theme.FontMono(7.5f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             Bounds = new Rectangle(S(16), S(131), S(236), S(16)),
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -182,7 +182,7 @@ public sealed class SettingsForm : Form
             Text = $"WaveBridge {AppInfo.DisplayVersion} · 桌面端设置实时保存",
             Font = Theme.FontMono(7.6f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCanvas,
+            BackColor = Color.Transparent,
             Bounds = new Rectangle(S(20), S(488), S(270), S(22)),
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -302,7 +302,7 @@ public sealed class SettingsForm : Form
             Text = title,
             Font = Theme.FontUi(8.8f, FontStyle.Regular),
             ForeColor = Theme.TextPrimary,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             Bounds = new Rectangle(S(16), S(topY + 8), S(284), S(18)),
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -311,7 +311,7 @@ public sealed class SettingsForm : Form
             Text = subtitle,
             Font = Theme.FontUi(7.6f, FontStyle.Regular),
             ForeColor = Theme.TextMuted,
-            BackColor = Theme.BgCard,
+            BackColor = Color.Transparent,
             Bounds = new Rectangle(S(16), S(topY + 27), S(284), S(16)),
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -374,11 +374,23 @@ public sealed class SettingsForm : Form
         float dpi = DeviceDpi / 96f;
         float S(float v) => v * dpi;
 
-        using (var border = new Pen(Theme.BorderStrong, 1f))
+        using (var bgGrad = new LinearGradientBrush(
+            new PointF(0, 0),
+            new PointF(0, Height),
+            Color.FromArgb(14, 18, 26),
+            Theme.BgCanvas))
+        {
+            g.FillRectangle(bgGrad, ClientRectangle);
+        }
+
+        if (!Theme.IsWindows11OrGreater)
+        {
+            using var border = new Pen(Theme.BorderStrong, 1f);
             g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        }
 
         var iconRect = new RectangleF(S(18), S(16), S(16), S(16));
-        ModernButton.DrawGlyph(g, GlyphKind.Settings, iconRect, Theme.TextSecondary);
+        ModernButton.DrawGlyph(g, GlyphKind.Settings, iconRect, Theme.AccentStart);
 
         using var titleFont = Theme.FontDisplay(10.5f, FontStyle.Bold);
         var titleRect = new Rectangle((int)S(40), (int)S(11), (int)S(180), (int)S(26));
