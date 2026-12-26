@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <AssemblyName>WaveBridge</AssemblyName>
+    <RootNamespace>WaveBridge</RootNamespace>
+    <ApplicationIcon>Assets\wavebridge.ico</ApplicationIcon>
+
+    <!-- Release & Version Metadata (overridable via -p:Version=... in CI) -->
+    <Version Condition="'$(Version)' == ''">1.0.0</Version>
+    <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">1.0.0.0</AssemblyVersion>
+    <FileVersion Condition="'$(FileVersion)' == ''">1.0.0.0</FileVersion>
+    <InformationalVersion Condition="'$(InformationalVersion)' == ''">$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <Product>WaveBridge</Product>
+    <Authors>w5731</Authors>
+    <Company>WaveBridge</Company>
+    <Description>Low-latency bidirectional LAN audio sync between Android and Windows</Description>
+    <Copyright>Copyright (c) 2026 WaveBridge</Copyright>
+    <RepositoryUrl>https://github.com/w5731/WaveBridge</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/w5731/WaveBridge</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\wavebridge.ico" LogicalName="WaveBridge.Assets.wavebridge.ico" />
+  </ItemGroup>
+</Project>

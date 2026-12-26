@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application'
+}
+
+def rootVersionFile = new File(rootDir.parentFile, 'VERSION')
+def defaultVersionName = rootVersionFile.exists() ? rootVersionFile.text.trim() : '1.0.0'
+def resolvedVersionName = project.hasProperty('versionName') && project.property('versionName').toString().trim()
+        ? project.property('versionName').toString().trim()
+        : defaultVersionName
+
+def computeVersionCode = { String ver ->
+    def base = ver.split('-')[0]
+    def parts = base.tokenize('.')
+    int major = parts.size() > 0 && parts[0].isInteger() ? parts[0].toInteger() : 1
+    int minor = parts.size() > 1 && parts[1].isInteger() ? parts[1].toInteger() : 0
+    int patch = parts.size() > 2 && parts[2].isInteger() ? parts[2].toInteger() : 0
+    return major * 10000 + minor * 100 + patch
+}
+
+def resolvedVersionCode = project.hasProperty('versionCode') && project.property('versionCode').toString().isInteger()
+        ? project.property('versionCode').toString().toInteger()
+        : computeVersionCode(resolvedVersionName)
+
+def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+def hasReleaseKeystore = keystorePath != null && !keystorePath.trim().isEmpty() && file(keystorePath).exists()
+
+android {
+    namespace 'com.wavebridge.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.wavebridge.mobile'
+        minSdk 29
+        targetSdk 35
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: ''
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: ''
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: ''
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ''
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Use configured release keystore when provided in CI/env; otherwise fall back to debug signing
+            // so the generated release APK remains directly installable on Android devices.
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

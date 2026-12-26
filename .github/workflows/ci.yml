@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-desktop:
+    name: Build Windows Desktop
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content -Raw VERSION).Trim()
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Restore dependencies
+        run: dotnet restore desktop/WaveBridge.Desktop.csproj
+
+      - name: Build Desktop (Release)
+        run: >
+          dotnet build desktop/WaveBridge.Desktop.csproj
+          -c Release
+          --no-restore
+          -p:Version=${{ steps.ver.outputs.version }}
+
+      - name: Smoke publish (win-x64 portable)
+        run: >
+          dotnet publish desktop/WaveBridge.Desktop.csproj
+          -c Release
+          -r win-x64
+          --self-contained false
+          -p:PublishSingleFile=true
+          -p:Version=${{ steps.ver.outputs.version }}
+          -o desktop/publish/ci-portable
+
+      - name: Upload Desktop CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wavebridge-desktop-ci
+          path: desktop/publish/ci-portable/WaveBridge.exe
+          retention-days: 7
+
+  build-android:
+    name: Build Android App
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK & Lint
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug lintDebug --stacktrace
+
+      - name: Upload Android CI APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wavebridge-android-ci-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7

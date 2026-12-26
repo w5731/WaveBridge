@@ -1,0 +1,304 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（不含 v 前缀，留空则自动读取根目录 VERSION 文件）'
+        required: false
+        default: ''
+      prerelease:
+        description: '标记为预发布版本 (Pre-release)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      assembly_version: ${{ steps.meta.outputs.assembly_version }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute version metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            RAW_TAG="${GITHUB_REF_NAME}"
+            VERSION="${RAW_TAG#v}"
+          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+            VERSION="${VERSION#v}"
+            RAW_TAG="v${VERSION}"
+          else
+            VERSION="$(tr -d '[:space:]' < VERSION)"
+            RAW_TAG="v${VERSION}"
+          fi
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "Invalid semantic version: $VERSION" >&2
+            exit 1
+          fi
+
+          BASE_VER="${VERSION%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VER"
+          ASSEMBLY_VERSION="${MAJOR}.${MINOR}.${PATCH}.0"
+          VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+
+          IS_PRERELEASE="false"
+          if [[ "${{ github.event.inputs.prerelease }}" == "true" || "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          echo "tag=${RAW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "assembly_version=${ASSEMBLY_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+          echo "Release Tag: ${RAW_TAG}"
+          echo "Version: ${VERSION} (Assembly: ${ASSEMBLY_VERSION}, Android versionCode: ${VERSION_CODE})"
+
+  build-desktop:
+    name: Build Windows Desktop Release
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish Standalone & Portable builds
+        shell: pwsh
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+          ASM_VER: ${{ needs.prepare.outputs.assembly_version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $outDir = "release-desktop"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          # 1. Self-contained single-file (no .NET runtime required on target Windows PC)
+          dotnet publish desktop/WaveBridge.Desktop.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -p:Version=$env:VER `
+            -p:AssemblyVersion=$env:ASM_VER `
+            -p:FileVersion=$env:ASM_VER `
+            -p:InformationalVersion=$env:VER `
+            -o desktop/publish/standalone
+
+          Copy-Item "desktop/publish/standalone/WaveBridge.exe" "$outDir/WaveBridge-v$env:VER-win-x64.exe"
+
+          $standaloneStage = "desktop/publish/stage-standalone"
+          New-Item -ItemType Directory -Force -Path $standaloneStage | Out-Null
+          Copy-Item "desktop/publish/standalone/WaveBridge.exe" "$standaloneStage/WaveBridge.exe"
+          Copy-Item "README.md", "CHANGELOG.md", "PROTOCOL.md" "$standaloneStage/"
+          Compress-Archive -Path "$standaloneStage/*" -DestinationPath "$outDir/WaveBridge-v$env:VER-win-x64-standalone.zip" -Force
+
+          # 2. Framework-dependent lightweight single-file (requires .NET 8 Desktop Runtime)
+          dotnet publish desktop/WaveBridge.Desktop.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -p:Version=$env:VER `
+            -p:AssemblyVersion=$env:ASM_VER `
+            -p:FileVersion=$env:ASM_VER `
+            -p:InformationalVersion=$env:VER `
+            -o desktop/publish/portable
+
+          $portableStage = "desktop/publish/stage-portable"
+          New-Item -ItemType Directory -Force -Path $portableStage | Out-Null
+          Copy-Item "desktop/publish/portable/WaveBridge.exe" "$portableStage/WaveBridge.exe"
+          Copy-Item "README.md", "CHANGELOG.md", "PROTOCOL.md" "$portableStage/"
+          Compress-Archive -Path "$portableStage/*" -DestinationPath "$outDir/WaveBridge-v$env:VER-win-x64-portable.zip" -Force
+
+      - name: Upload Desktop release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release
+          path: release-desktop/*
+          retention-days: 7
+
+  build-android:
+    name: Build Android Release APK
+    needs: prepare
+    runs-on: ubuntu-latest
+    outputs:
+      signing_mode: ${{ steps.sign.outputs.signing_mode }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure optional release keystore
+        id: sign
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "${KEYSTORE_B64}" ]]; then
+            echo "${KEYSTORE_B64}" | base64 --decode > "${RUNNER_TEMP}/wavebridge-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/wavebridge-release.jks" >> "$GITHUB_ENV"
+            echo "signing_mode=release" >> "$GITHUB_OUTPUT"
+            echo "Using repository release keystore."
+          else
+            echo "signing_mode=debug-fallback" >> "$GITHUB_OUTPUT"
+            echo "::notice::ANDROID_KEYSTORE_BASE64 secret not set; falling back to debug signing so the APK stays installable."
+          fi
+
+      - name: Build Android Release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -PversionName="${{ needs.prepare.outputs.version }}" \
+            -PversionCode="${{ needs.prepare.outputs.version_code }}" \
+            --stacktrace
+
+      - name: Stage Android APK
+        shell: bash
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-android
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          if [[ ! -f "$APK_SRC" ]]; then
+            APK_SRC="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          fi
+          cp "$APK_SRC" "release-android/WaveBridge-v${VER}-android.apk"
+
+      - name: Upload Android release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: release-android/*
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [prepare, build-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Desktop assets
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-release
+          path: release-assets
+
+      - name: Download Android assets
+        uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: release-assets
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum WaveBridge-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Compose release notes
+        shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VER: ${{ needs.prepare.outputs.version }}
+          SIGNING_MODE: ${{ needs.build-android.outputs.signing_mode }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## WaveBridge ${TAG}"
+            echo ""
+            if [[ -f CHANGELOG.md ]]; then
+              SECTION="$(awk -v ver="## [${VER}]" '
+                index($0, ver) == 1 { capture=1; next }
+                capture && /^## \[/ { exit }
+                capture { print }
+              ' CHANGELOG.md)"
+              if [[ -n "$SECTION" ]]; then
+                echo "$SECTION"
+                echo ""
+              fi
+            fi
+            echo "### 下载说明"
+            echo ""
+            echo "| 平台 | 文件 | 说明 |"
+            echo "| --- | --- | --- |"
+            echo "| Windows (推荐) | \`WaveBridge-${TAG}-win-x64.exe\` | 独立单文件，无需预装 .NET 运行时，双击即用 |"
+            echo "| Windows (独立压缩包) | \`WaveBridge-${TAG}-win-x64-standalone.zip\` | 独立单文件 + 说明文档 |"
+            echo "| Windows (轻量版) | \`WaveBridge-${TAG}-win-x64-portable.zip\` | 需系统已安装 .NET 8 Desktop Runtime |"
+            echo "| Android (10+) | \`WaveBridge-${TAG}-android.apk\` | 原生 APK，支持 Android 10 (API 29) 及以上 |"
+            echo "| 校验文件 | \`SHA256SUMS.txt\` | 发布产物 SHA-256 校验值 |"
+            echo ""
+            if [[ "${SIGNING_MODE}" == "debug-fallback" ]]; then
+              echo "> **提示**：当前 Android APK 使用默认测试签名打包（可直接安装）。如需正式发布签名以保持长期覆盖升级，请在仓库 Settings → Secrets 中配置 \`ANDROID_KEYSTORE_BASE64\` 等签名密钥。"
+              echo ""
+            fi
+            echo "### SHA-256 校验"
+            echo ""
+            echo '```text'
+            cat release-assets/SHA256SUMS.txt
+            echo '```'
+          } > release-body.md
+
+      - name: Publish Release to GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: WaveBridge ${{ needs.prepare.outputs.tag }}
+          body_path: release-body.md
+          prerelease: ${{ needs.prepare.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release-assets/*

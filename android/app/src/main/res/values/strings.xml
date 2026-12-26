@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WaveBridge</string>
+    <string name="status_idle">等待连接</string>
+    <string name="status_connecting">正在连接…</string>
+    <string name="status_streaming_push">手机 → 电脑</string>
+    <string name="status_streaming_pull">电脑 → 手机</string>
+    <string name="status_streaming_duplex">双向同步中</string>
+    <string name="status_reconnecting">正在重连…</string>
+    <string name="dir_push">手机 → 电脑</string>
+    <string name="dir_pull">电脑 → 手机</string>
+    <string name="dir_duplex">双向</string>
+    <string name="host_label">电脑连接</string>
+    <string name="host_hint">自动寻找或输入电脑 IP</string>
+    <string name="btn_start_push">发送到电脑</string>
+    <string name="btn_start_pull">接收电脑音频</string>
+    <string name="btn_start_duplex">开始双向同步</string>
+    <string name="btn_stop">断开连接</string>
+    <string name="latency_label">延迟预设</string>
+    <string name="latency_low">低延迟</string>
+    <string name="latency_balanced">均衡</string>
+    <string name="latency_stable">高稳定</string>
+    <string name="pc_volume_label">电脑音量</string>
+    <string name="pc_volume_idle_hint">连接后可同步调节电脑播放音量</string>
+    <string name="pc_volume_pull_hint">电脑 → 手机模式不受电脑音量影响</string>
+    <string name="battery_title">后台续航保护</string>
+    <string name="battery_sub">锁屏后保持音频同步不中断</string>
+    <string name="battery_ok">已开启</string>
+    <string name="battery_go">去设置</string>
+    <string name="reconnect_title">断线自动重连</string>
+    <string name="reconnect_sub">网络波动时自动恢复连接</string>
+    <string name="footer_privacy">局域网直连 · 音频仅在本地传输</string>
+</resources>
