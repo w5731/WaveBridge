@@ -3,7 +3,7 @@
 ; Windows Startup option, clean upgrade handling, and Add/Remove Programs uninstaller.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.1"
+  #define MyAppVersion "1.1.0"
 #endif
 
 #ifndef PublishDir

@@ -12,7 +12,7 @@
 
 ## 核心特性
 
-- **双端同步 UI / UX**：Windows 桌面端与 Android 手机端采用统一的 Monochrome Carbon 极简工作室风格，配备同视角动态桥接流向图（`[手机端] ──▶ [电脑端]`）与 24 段峰值保持 FFT 频谱仪。
+- **双端同步 UI / UX**：Windows 桌面端与 Android 手机端采用统一的 Obsidian Studio 深色工作室风格，配备同视角动态桥接流向图（`[手机端] ──▶ [电脑端]`）与 24 段峰值保持 FFT 频谱仪。
 - **三向传输模式实时联动**：支持 **手机 → 电脑**、**电脑 → 手机**、**双向** 三种模式，在任意一端切换，另一端瞬间同步生效且不断线。
 - **延迟与音量双端同步**：`低延迟` / `均衡` / `高稳定` 三档延迟预设及电脑播放音量/静音状态在双端实时同步，手机端可直接调节或静音电脑播放。
 - **跨网段局域网自动发现**：基于 UDP `38652` 主动探测、多网卡子网广播与跨网段限速单播发现，不仅同一 Wi‑Fi 下即开即用，在二级路由、多网段（如 `192.168.0.x` 与 `192.168.1.x`）环境下也能自动找到电脑。
@@ -25,13 +25,14 @@
 
 ## 下载安装
 
-前往 [GitHub Releases](https://github.com/w5731/WaveBridge/releases) 下载最新正式版本（当前 `v1.0.1`）：
+前往 [GitHub Releases](https://github.com/w5731/WaveBridge/releases) 下载最新正式版本（当前 `v1.1.0`）：
 
 | 平台 | 推荐产物 | 说明 |
 | --- | --- | --- |
-| Windows 10/11 (x64) | `WaveBridge-v1.0.1-win-x64.exe` | 独立单文件，无需预装 .NET 运行时，双击即用 |
-| Windows 10/11 (轻量版) | `WaveBridge-v1.0.1-win-x64-portable.zip` | 需已安装 .NET 8 Desktop Runtime |
-| Android 10+ (API 29+) | `WaveBridge-v1.0.1-android.apk` | 原生安装即可 |
+| Windows 10/11 (安装包) | `WaveBridge-v1.1.0-win-x64-setup.exe` | 支持开始菜单、桌面图标、开机自启动与卸载 |
+| Windows 10/11 (x64) | `WaveBridge-v1.1.0-win-x64.exe` | 独立单文件，无需预装 .NET 运行时，双击即用 |
+| Windows 10/11 (轻量版) | `WaveBridge-v1.1.0-win-x64-portable.zip` | 需已安装 .NET 8 Desktop Runtime |
+| Android 10+ (API 29+) | `WaveBridge-v1.1.0-android.apk` | 原生安装即可 |
 
 ---
 
@@ -48,7 +49,7 @@
 
 ```text
 WaveBridge/
-├── VERSION                         # 统一版本号来源 (1.0.0)
+├── VERSION                         # 统一版本号来源
 ├── CHANGELOG.md                    # 版本更新日志
 ├── PROTOCOL.md                     # 局域网传输与双端同步协议 v3 文档
 ├── desktop/                        # Windows 桌面端 (.NET 8 WinForms + NAudio)
@@ -100,11 +101,11 @@ APK 输出位置：`android/app/build/outputs/apk/debug/app-debug.apk` 或 `rele
 2. **正式版发布 (`.github/workflows/release.yml`)**：
    - **Tag 自动触发**：更新 `VERSION` 与 `CHANGELOG.md` 后推送版本标签即可自动构建并发布 GitHub Release：
      ```bash
-     git tag -a v1.0.0 -m "Release v1.0.0"
-     git push origin v1.0.0
+     git tag -a v1.1.0 -m "Release v1.1.0"
+     git push origin v1.1.0
      ```
    - **手动触发**：也可在 GitHub 仓库的 **Actions → Release → Run workflow** 手动触发发布。
-   - 发布流程会自动生成 Windows 独立单文件 `.exe`、独立/轻量 `.zip`、Android `.apk` 与 `SHA256SUMS.txt` 校验文件，并自动提取 `CHANGELOG.md` 生成 Release 说明。
+   - 发布流程会自动生成 Windows 安装程序、独立单文件 `.exe`、独立/轻量 `.zip`、Android `.apk` 与 `SHA256SUMS.txt` 校验文件，并自动提取 `CHANGELOG.md` 生成 Release 说明。
 
 ### 可选：配置 Android 正式发布签名（GitHub Secrets）
 
